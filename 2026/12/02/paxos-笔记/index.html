@@ -1,0 +1,1037 @@
+
+<!DOCTYPE html><html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="hexo-theme" content="https://github.com/xaoxuu/hexo-theme-stellar/tree/1.33.1" theme-name="Stellar" theme-version="1.33.1">
+  
+  
+  <meta name="generator" content="Hexo 7.3.0">
+  <meta http-equiv='x-dns-prefetch-control' content='on' />
+  
+  <meta name="renderer" content="webkit">
+  <meta name="force-rendering" content="webkit">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge,chrome=1">
+  <meta name="HandheldFriendly" content="True" >
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000">
+  <meta name="theme-color" content="#f9fafb">
+  <title>paxos-笔记 - 「昨日，你与云」</title>
+
+  
+    <meta name="description" content="1 引言 用于实现容错分布式系统的 Paxos 算法一直被认为难以理解，也许是因为最初的表述对许多读者来说就像天书（希腊文）一样 [5]。事实上，它是最简单、最显而易见的分布式算法之一。其核心是一个共识算法——即 [5] 中的“synod”算法。下一节将展示，这个共识算法几乎不可避免地是由我们希望它满足的性质推导出来的。最后一节解释完整的 Paxos 算法，它是通过将共识算法直接应用于构建分布式系">
+<meta property="og:type" content="article">
+<meta property="og:title" content="paxos-笔记">
+<meta property="og:url" content="https://hitorikoishi.github.io/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/">
+<meta property="og:site_name" content="「昨日，你与云」">
+<meta property="og:description" content="1 引言 用于实现容错分布式系统的 Paxos 算法一直被认为难以理解，也许是因为最初的表述对许多读者来说就像天书（希腊文）一样 [5]。事实上，它是最简单、最显而易见的分布式算法之一。其核心是一个共识算法——即 [5] 中的“synod”算法。下一节将展示，这个共识算法几乎不可避免地是由我们希望它满足的性质推导出来的。最后一节解释完整的 Paxos 算法，它是通过将共识算法直接应用于构建分布式系">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T09:04:25.000Z">
+<meta property="article:modified_time" content="2026-12-02T09:08:13.698Z">
+<meta property="article:author" content="HitoriKoishi">
+<meta property="article:tag" content="分布式系统">
+<meta property="article:tag" content="paxos">
+<meta name="twitter:card" content="summary">
+  
+  
+  
+  <meta name="keywords" content="分布式系统,paxos">
+
+  <!-- feed -->
+  
+    <link rel="alternate" href="/rss.xml" title="「昨日，你与云」" type="application/rss+xml">
+  
+
+  <link rel="stylesheet" href="/css/main.css?v=1.33.1">
+
+
+  
+    <link rel="shortcut icon" href="/img/avatar.jpg">
+  
+
+  
+
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"HitoriKoishi","sameAs":[]},"dateCreated":"2026-12-02T17:04:25+08:00","dateModified":"2026-12-02T17:08:13+08:00","datePublished":"2026-12-02T17:04:25+08:00","description":"","headline":"paxos-笔记","mainEntityOfPage":{"@type":"WebPage","@id":"https://hitorikoishi.github.io/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/"},"publisher":{"@type":"Organization","name":"HitoriKoishi","sameAs":[]},"url":"https://hitorikoishi.github.io/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/","keywords":"分布式系统, paxos","image":[]}</script>
+  
+</head>
+<body><div class="sitebg"><div class="siteblur"></div></div>
+
+<div class="l_body content" id="start" layout="post" type="tech" ><aside class="l_left"><div class="sidebg"></div><div class="leftbar-container">
+
+
+<header class="header"><div class="logo-wrap"><a class="avatar" href="/about/"><div class="bg" style="opacity:0;background-image:url(https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/avatar/round/rainbow64@3x.webp);"></div><img no-lazy class="avatar" src="/img/avatar.jpg" onerror="javascript:this.classList.add('error');this.src='https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/image/2659360.svg';"></a><a class="title" href="/"><div class="main">Aris</div><div class="sub normal cap">记录学习</div><div class="sub hover cap" style="opacity:0">分享折腾</div></a></div></header>
+
+<div class="nav-area">
+
+<nav class="menu dis-select"></nav>
+</div>
+<div class="widgets">
+<div class="search-wrapper" id="search-wrapper"><form class="search-form"><a class="search-button" onclick="document.getElementById(&quot;search-input&quot;).focus();"><svg t="1705074644177" viewBox="0 0 1025 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="1560" width="200" height="200"><path d="M1008.839137 935.96571L792.364903 719.491476a56.783488 56.783488 0 0 0-80.152866 0 358.53545 358.53545 0 1 1 100.857314-335.166073 362.840335 362.840335 0 0 1-3.689902 170.145468 51.248635 51.248635 0 1 0 99.217358 26.444296 462.057693 462.057693 0 1 0-158.255785 242.303546l185.930047 185.725053a51.248635 51.248635 0 0 0 72.568068 0 51.248635 51.248635 0 0 0 0-72.978056z" p-id="1561"></path><path d="M616.479587 615.969233a50.428657 50.428657 0 0 0-61.498362-5.534852 174.655348 174.655348 0 0 1-177.525271 3.484907 49.403684 49.403684 0 0 0-58.833433 6.76482l-3.074918 2.869923a49.403684 49.403684 0 0 0 8.609771 78.10292 277.767601 277.767601 0 0 0 286.992355-5.739847 49.403684 49.403684 0 0 0 8.404776-76.667958z" p-id="1562"></path></svg></a><input type="text" class="search-input" id="search-input" placeholder="站内搜索"></form><div id="search-result"></div><div class="search-no-result">没有找到内容！</div></div>
+
+
+
+<widget class="widget-wrapper recent post-list"><div class="widget-header dis-select"><span class="name">最近更新</span></div><div class="widget-body fs14"><a class="item title" href="/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/"><span class="title">paxos-笔记</span></a><a class="item title" href="/2025/06/21/Google-File-System-%E7%AC%94%E8%AE%B0/"><span class="title">Google File System 笔记</span></a><a class="item title" href="/2025/06/24/Go%E8%AF%AD%E8%A8%80%E5%8F%82%E8%80%83%E6%89%8B%E5%86%8C/"><span class="title">Go语言参考手册</span></a><a class="item title" href="/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/"><span class="title">文档检索技术</span></a><a class="item title" href="/2026/08/03/%E7%9C%8B%E5%8D%97%E5%A4%A7%E7%A7%91%E7%A0%94%E7%AD%91%E5%9F%BA%E6%9C%89%E6%84%9F/"><span class="title">看南大科研筑基有感</span></a><a class="item title" href="/2026/06/24/RAG%E5%85%AB%E8%82%A1/"><span class="title">RAG八股</span></a><a class="item title" href="/2026/06/26/LLM%E6%96%87%E6%A1%A3%E6%A0%A1%E5%8B%98/"><span class="title">文档LLM校勘</span></a><a class="item title" href="/2025/11/24/Python%E6%97%A5%E5%BF%97%E5%BA%93loguru/"><span class="title">Python日志库loguru</span></a><a class="item title" href="/2025/10/20/LLM-CS336/"><span class="title">LLM-CS336</span></a><a class="item title" href="/2025/02/18/c-whale-market%E9%A1%B9%E7%9B%AE%E6%80%BB%E7%BB%93/"><span class="title">c++ whale market项目总结</span></a></div></widget>
+</div>
+<footer class="footer dis-select"><div class="social-wrap"><a class="social" href="https://github.com/HitoriKoishi" target="_blank" rel="external nofollow noopener noreferrer"><img src="https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/social/08a41b181ce68.svg"/></a></div></footer>
+</div></aside><div class="l_main" id="main">
+
+
+
+
+
+<div class="article banner top">
+  <div class="content">
+    <div class="top bread-nav footnote"><div class="left"><div class="flex-row" id="breadcrumb"><a class="cap breadcrumb" href="/">主页</a>
+<span class="sep"></span><a class="cap breadcrumb" href="/">文章</a></div>
+<div class="flex-row" id="post-meta"><span class="text created">发布于：<time datetime="2026-12-02T09:04:25.000Z">2026-12-02</time></span><span class="sep updated"></span><span class="text updated">更新于：<time datetime="2026-12-02T09:08:13.698Z">2026-12-02</time></span></div></div></div>
+    
+    <div class="bottom only-title">
+      
+      <div class="text-area">
+        <h1 class="text title"><span>paxos-笔记</span></h1>
+        
+      </div>
+    </div>
+    
+  </div>
+  </div><article class="md-text content"><h2 id="1-yin-yan" id="1-引言">1 引言</h2>
+<p>用于实现容错分布式系统的 Paxos 算法一直被认为难以理解，也许是因为最初的表述对许多读者来说就像天书（希腊文）一样 [5]。事实上，它是最简单、最显而易见的分布式算法之一。其核心是一个共识算法——即 [5] 中的“synod”算法。下一节将展示，这个共识算法几乎不可避免地是由我们希望它满足的性质推导出来的。最后一节解释完整的 Paxos 算法，它是通过将共识算法直接应用于构建分布式系统的状态机方法而得到的——这种方法应该广为人知，因为它很可能是在分布式系统理论中被引用次数最多的文章的主题 [4]。</p>
+<blockquote>
+<p><strong>术语约定</strong>（原文 chosen 一词有两种用法，容易混）：</p>
+<ul class="lvl-1">
+<li class="lvl-2">值/提案被<strong>选中</strong>（chosen）＝ 已被多数派 acceptor 接受；</li>
+<li class="lvl-2">proposer <strong>选定/决定</strong>要提议的值（choose the value to propose）＝ 只是它自己挑了一个值去发，跟是否被选中无关。</li>
+</ul>
+<p>下文一律这样区分。</p>
+</blockquote>
+<h2 id="2-gong-shi-suan-fa" id="2-共识算法">2 共识算法</h2>
+<h3 id="2-1-ji-ben-gai-nian" id="2-1-基本概念">2.1 基本概念</h3>
+<p>假设有一组进程，它们可以提议（propose）值。共识算法要保证：这些被提议的值中有且只有一个会被选中；若没有任何值被提议，就不应有值被选中；一旦某个值被选中，进程应该能够<strong>获知</strong>它被选中了。</p>
+<p>安全性的三条要求：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p>只有被提议过的值才可能被选中；</p>
+</li>
+<li class="lvl-2">
+<p>只有一个值会被选中；</p>
+</li>
+<li class="lvl-2">
+<p>进程不会在值真正被选中之前就得知它被选中了。</p>
+</li>
+</ul>
+<p>原文不打算精确规定活性（liveness）要求，但目标是：<strong>最终会选出某个被提议的值</strong>；并且<strong>一旦某个值被选中，进程最终能够获知它</strong>。</p>
+<p>有三种角色（agent）：<strong>proposer、acceptor、learner</strong>。</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p>一个进程可以同时担任多个角色；但角色到进程的映射方式不影响算法。</p>
+</li>
+<li class="lvl-2">
+<p>我们采用惯用的<strong>异步、非拜占庭</strong>模型：</p>
+<ul class="lvl-2">
+<li class="lvl-4"><strong>异步</strong>：各 agent 以任意速度运行，可能因停止而失败，也可能重启。<strong>因为所有 agent 都可能在某个值被选中之后失败再重启，所以除非失败并重启过的 agent 能记住某些信息，否则解不存在</strong>——这就是后面必须用稳定存储的根本原因。</li>
+<li class="lvl-4"><strong>非拜占庭</strong>：消息可以任意长时间才送达，可以重复，可以丢失，但<strong>不会被损坏</strong>。</li>
+</ul>
+</li>
+</ul>
+<h3 id="2-2-xuan-zhi" id="2-2-选值">2.2 选值</h3>
+<p>最简单的方式是只用一个 acceptor，让 proposer 把提案发给它，它选中收到的<strong>第一个</strong>提案。这确实简单，但不可接受——这个 acceptor 一失败，任何后续进展都不可能。</p>
+<p>于是改用多个 acceptor，让 proposer 把值发给一组 acceptor，acceptor 可以<strong>接受</strong>（accept）这个提议的值；当“足够大”的一组 acceptor 接受它时，值就被选中。</p>
+<p>“足够大”取<strong>多数派</strong>：因为任意两个多数派至少有一个公共 acceptor，所以只要限制<strong>一个 acceptor 最多只接受一个值</strong>，唯一性就有保证。（多数派这个概念有明显的一般化形式，很多论文都提到过，最早似乎见 [3]。）</p>
+<h4 id="ti-an-bian-hao" id="提案编号">提案编号</h4>
+<p>在没有故障和消息丢失的情况下，我们希望即使只有单个 proposer 提议了单个值，这个值也能被选中。这引出：</p>
+<blockquote>
+<p><strong>P1</strong>：acceptor 必须接受它收到的第一个提案。</p>
+</blockquote>
+<p>但 P1 带来一个问题：不同 proposer 在几乎同一时刻提议多个值，会导致每个 acceptor 都接受了某个值，却没有哪个值被多数派接受。即便只有两个被提议的值，只要各被大约一半 acceptor 接受，单个 acceptor 的失败就可能让人<strong>无法得知</strong>究竟哪个值被选中了（注意：此时可能其实已经选中了一个，只是无法确定是哪个）。</p>
+<p>P1 加上“只有多数派接受才算选中”这两条，<strong>意味着 acceptor 必须被允许接受多个提案</strong>。我们用（自然数）<strong>编号</strong>来区分不同提案，于是提案 = 编号 + 值。为避免混淆，要求<strong>不同提案的编号互不相同</strong>（如何做到取决于实现，此处先假设能做到）。</p>
+<p><strong>选中的定义</strong>：一个带值 v 的提案被多数 acceptor 接受时，称该提案（及其值 v）被<strong>选中</strong>。</p>
+<h4 id="p-2-zhi-sheng-yi-ge-zhi" id="P2：只剩一个值">P2：只剩一个值</h4>
+<p>我们可以允许<strong>多个</strong>提案被选中，但必须保证所有被选中的提案值相同。对提案编号做归纳，就足以保证：</p>
+<blockquote>
+<p><strong>P2</strong>：如果带值 v 的提案被选中，那么每个编号更高<strong>且被选中</strong>的提案的值都是 v。</p>
+</blockquote>
+<p>（原文这里必须带“被选中”这个限定。漏掉它，P2 就变成了“任何更高编号的提案都取值为 v”，那是结论本身，而且命题为假。）</p>
+<p>因为编号是全序的，P2 就保证了关键的安全性质：只有一个值会被选中。</p>
+<h4 id="p-2-a-wei-shi-yao-bu-neng-zhi-kan-bei-xuan-zhong-de" id="P2a：为什么不能只看被选中的">P2a：为什么不能只看被选中的</h4>
+<p>一个提案要被选中，必须先被至少一个 acceptor 接受。所以只要满足下面这条，就能满足 P2：</p>
+<blockquote>
+<p><strong>P2a</strong>：如果带值 v 的提案被选中，那么任何 acceptor 接受的、编号更高的提案的值都是 v。</p>
+</blockquote>
+<h4 id="p-2-b-p-1-yu-p-2-a-de-chong-tu" id="P2b：P1-与-P2a-的冲突">P2b：P1 与 P2a 的冲突</h4>
+<p>P1 仍然要保留（否则可能永远选不出值）。但由于通信是异步的，某个 acceptor c 完全可能在没收到任何提案的情况下，别的提案就被选中了。假设一个新 propose，发出一个编号更高、值不同的提案——P1 要求 c 接受它，这就违反了 P2a。</p>
+<p>所以想让 P1 与 P2a 同时成立，必须把 P2a 加强为：</p>
+<blockquote>
+<p><strong>P2b</strong>：如果带值 v 的提案被选中，那么任何 proposer 发出的、编号更高的提案的值都是 v。</p>
+</blockquote>
+<p>因为提案必须由 proposer 发出才可能被 acceptor 接受，所以 <strong>P2b ⇒ P2a ⇒ P2</strong>。</p>
+<h4 id="p-2-c-zen-yao-man-zu-p-2-b" id="P2c：怎么满足-P2b">P2c：怎么满足 P2b</h4>
+<p>要满足 P2b，自然的想法是把它证出来：假设编号 m、值 v 的提案被选中，证明任何编号 n &gt; m 的提案值都是 v。证明对 n 做归纳，于是可以额外假设“编号落在 m…(n−1) 区间内的已发出提案，值都是 v”。</p>
+<p>编号 m 的提案被选中，意味着存在一个 acceptor 多数派集合 C，其中每个 acceptor 都接受过它。结合归纳假设，“m 被选中”可推出：</p>
+<blockquote>
+<p>C 中每个 acceptor 都接受过编号落在 m…(n−1) 的某个提案，并且任何 acceptor 接受过的、编号落在 m…(n−1) 的提案值都是 v。</p>
+</blockquote>
+<p>而任何 acceptor 多数派集合 S 都至少与 C 有一个公共成员，所以只要维持下面这条不变式，就能推出编号 n 的提案值必为 v：</p>
+<blockquote>
+<p><strong>P2c</strong>：对任意 v 和 n，如果发出了一个编号为 n、取值为 v 的提案，那么存在一个由多数 acceptor 组成的集合 S，使得： <strong>(a)</strong> S 中没有任何 acceptor 接受过编号小于 n 的提案；<strong>或</strong> <strong>(b)</strong> v 是 S 中 acceptor 接受过的、所有编号小于 n 的提案里<strong>编号最大者</strong>的取值。</p>
+</blockquote>
+<p>因此，<strong>维持 P2c 不变式即可满足 P2b</strong>。</p>
+<p>要维持 P2c，proposer 在发出编号 n 的提案之前，必须知道：某个多数派中每个 acceptor <strong>已经或将要</strong>接受的小于 n 的最高编号提案是什么。</p>
+<p>在当前 proposer 获知信息之前，acceptor 可能会接受其它 proposal 导致信息更新，因此需要请 acceptor 承诺不再接受编号小于 n 的提案。这就是 prepare request 存在的理由。</p>
+<h4 id="proposer-de-qing-qiu" id="proposer-的请求">proposer 的请求</h4>
+<ol>
+<li class="lvl-3">
+<p>proposer 选一个新的提案编号 n，向某个 acceptor 集合中的每个成员发送请求，要求它回应：</p>
+<ul class="lvl-2">
+<li class="lvl-5">(a) 一个承诺：不再接受任何编号小于 n 的提案；</li>
+<li class="lvl-5">(b) 如果它已经接受过提案，则返回其中<strong>编号小于 n 的最大编号</strong>的那个提案。</li>
+</ul>
+<p>这个请求称为编号为 n 的 <strong>prepare request</strong>。</p>
+</li>
+<li class="lvl-3">
+<p>如果 proposer 收到<strong>多数派</strong> acceptor 的回应，就可以发出一个编号为 n、值为 v 的提案，其中 <strong>v 是这些回应中编号最高的提案的值</strong>；如果回应里没有任何提案，那么 v 可以由 proposer 任选。</p>
+<p>这个请求称为 <strong>accept request</strong>。</p>
+</li>
+</ol>
+<h4 id="liang-ge-jie-duan" id="两个阶段">两个阶段</h4>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>Phase 1</strong></p>
+<ul class="lvl-2">
+<li class="lvl-4">(a) proposer 选一个编号 n，向多数派 acceptor 发送 prepare request。</li>
+<li class="lvl-4">(b) 如果 acceptor 收到编号为 n 的 prepare request（不论 n 是不是它见过的最大值），它都会回应：承诺不再接受编号小于 n 的提案，并附上自己已接受的、编号小于 n 的最大编号提案（若有）。</li>
+<li class="lvl-4">（原文只要求它把承诺更新为“不小于 n”，<strong>并没有</strong>“必须 n 更大才回应”这一条件；回应本身是安全的，因为承诺只会变严。）</li>
+</ul>
+</li>
+<li class="lvl-2">
+<p><strong>Phase 2</strong></p>
+<ul class="lvl-2">
+<li class="lvl-4">
+<p>(a) 如果 proposer 收到了<strong>多数派 acceptor</strong> 对 prepare request 的回应，就向这些 acceptor 发送 accept request，内容为编号 n、值为 v 的提案；v 取回应中编号最高的提案的值，若回应中没有提案则可任选。</p>
+</li>
+<li class="lvl-4">
+<p>(b) acceptor 收到编号为 n 的 accept request 后，就接受这个提案，<strong>除非</strong>它已经对编号大于 n 的 prepare request 作出过回应。</p>
+</li>
+<li class="lvl-4">
+<p>这一条约束就是 P1a：</p>
+<blockquote>
+<p><strong>P1a</strong>：当且仅当一个 acceptor 尚未对编号大于 n 的 prepare request 作出过回应时，它才能接受编号为 n 的提案。</p>
+</blockquote>
+<blockquote>
+<p>英文 iff 是当且仅当的意思🔥</p>
+</blockquote>
+</li>
+</ul>
+</li>
+</ul>
+<h4 id="fang-qi-ti-an-shi-an-quan-de" id="放弃提案是安全的">放弃提案是安全的</h4>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p>一个 proposer 可以先后提出多个提案，只要每个提案都按上面的算法走一遍。</p>
+</li>
+<li class="lvl-2">
+<p>它可以在协议进行到一半时<strong>随时放弃</strong>某个提案，正确性不受影响——即使该提案的请求或响应在放弃之后很久才到达目的地。</p>
+</li>
+<li class="lvl-2">
+<p>不过，如果某个 proposer 已经开始尝试发出编号更高的提案，那么放弃当前提案通常是好主意。所以，当 acceptor 因为已经收到更高编号的 prepare request 而忽略某个 prepare/accept 请求时，它<strong>应该把这件事告知 proposer</strong>，让 proposer 放弃。这是<strong>性能优化，不影响正确性</strong>。</p>
+</li>
+</ul>
+<h3 id="2-3-xue-xi-yi-xuan-zhong-de-zhi" id="2-3-学习已选中的值">2.3 学习已选中的值</h3>
+<p>learner 的作用是<strong>获知</strong>哪个值已经被选中（它不参与“选择”，只是“学习”，所以叫 learner）。</p>
+<p>要让 learner 得知某个值被选中，它必须知道“某个提案已被多数 acceptor 接受”。几种方案：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>朴素方案</strong>：每个 acceptor 在接受一个提案后，通知<strong>所有</strong> learner。好处是 learner 能尽快知道；代价是报文数为 acceptor 数 × learner 数。</p>
+</li>
+<li class="lvl-2">
+<p><strong>单一代表方案</strong>：让所有 acceptor 只把接受情况报告给<strong>一个杰出的 learner</strong>，再由它通知其他 learner。报文数降为 acceptor 数 + learner 数；代价是多花一轮，而且代表本身可能失败，可靠性较差。</p>
+</li>
+<li class="lvl-2">
+<p><strong>一组代表方案</strong>：acceptor 把接受情况报告给<strong>一组</strong>杰出的 learner，每个代表再通知所有 learner。代表越多越可靠，通信复杂度也越高。</p>
+</li>
+</ul>
+<p>由于消息会丢失，可能出现“某个值已被选中，但没有任何 learner 得知”的情况。learner 可以去问 acceptor 接受过哪些提案，但若有 acceptor 失败，就可能无法判断是否已有某个提案被多数派接受。这种情况下，learner 只有在<strong>新的提案被选中</strong>时才会知道之前选中的是哪个值。如果某个 learner 必须确知“某值是否已被选中”，它可以<strong>让 proposer 用上面的算法主动发一个提案</strong>去探询。</p>
+<h3 id="2-4-huo-xing-progress" id="2-4-活性（Progress）">2.4 活性（Progress）</h3>
+<p>很容易构造出这样的场景：两个 proposer 各自不断发出编号递增的提案，却始终没有提案被选中。proposer p 完成了编号 n1 的 phase 1；接着 proposer q 完成了编号 n2 &gt; n1 的 phase 1。于是 p 对 n1 的 accept request 被 acceptor 忽略，因为它们都承诺过不再接受编号小于 n2 的提案。然后 p 又发起并完成编号 n3 &gt; n2 的 phase 1，这又导致 q 的第二次 phase 2 请求被忽略……如此循环，就是活锁。</p>
+<p>要保证活性，必须选出一个<strong>杰出的 proposer</strong>，让它成为唯一尝试发出提案的进程。如果它能与多数派 acceptor 正常通信，并且使用的提案编号比任何已用过的编号都大，那么它就能成功发出一个被接受的提案。此外，如果它得知存在编号更高的请求，就放弃当前提案并重试（配上一个足够大的新编号），最终总能选到一个足够大的编号从而成功。</p>
+<p>所以，只要系统中的足够部分（proposer、acceptor 和通信网络）正常工作，选出一个杰出 proposer 就能获得活性。而 Fischer、Lynch、Patterson 的著名结论 [1] 表明：一个<strong>可靠的</strong> proposer 选举算法必须借助<strong>随机性</strong>或<strong>真实时间</strong>——例如超时机制（在完全异步模型下，不存在既保证安全性又保证活性的确定性算法）。</p>
+<p>关键的一点：<strong>无论选举成功与否，安全性都有保证</strong>。选举只影响活性。</p>
+<h3 id="2-5-shi-xian" id="2-5-实现">2.5 实现</h3>
+<p>Paxos 算法 [5] 假设一个进程网络。在其共识算法中，每个进程同时扮演 proposer、acceptor、learner 三种角色；算法会选出一个 leader，由它担任 proposer 代表和的 learner 代表。</p>
+<p>上面的共识算法就是完整的实现：请求和响应都作为普通消息发送，<strong>响应消息要带上对应的提案编号</strong>以免混淆。</p>
+<p><strong>稳定存储</strong>（在故障期间仍然保留）用来保存 acceptor 必须记住的信息：<strong>acceptor 在真正发出回复之前，先把打算回复的内容记录到稳定存储中</strong>。这是崩溃重启后仍不违反 P1a 承诺的唯一保证，也呼应了 2.1 中“重启后必须能记住信息”这一前提。</p>
+<p>剩下要保证的是“不会有两个提案使用相同编号”：不同 proposer 从<strong>互不相交</strong>的编号集合中取号，因此两个不同 proposer 永远不会发出相同编号的提案；同时每个 proposer 用稳定存储记住<strong>自己尝试发出过的最高编号提案</strong>，并且总是用比它已用过的所有编号都更大的编号开始 phase 1。</p>
+<h2 id="3-zhuang-tai-ji-shi-xian" id="3-状态机实现">3 状态机实现</h2>
+<blockquote>
+<p>原文的 state machine 部分我不是很懂，因此选择整体翻译以便后续查询</p>
+</blockquote>
+<p>实现分布式系统的一种简单方法是作为向中央服务器发出命令的客户端集合。服务器可以被描述为按某种顺序执行客户端命令的确定性状态机。状态机有当前状态；它通过将命令作为输入并产生输出和新状态来执行步骤。例如，分布式银行系统的客户端可能是出纳员，状态机状态可能包含所有用户的账户余额。提款将通过执行状态机命令来执行，当且仅当余额大于提款金额时，该命令会减少帐户余额，并生成旧余额和新余额作为输出。</p>
+<p>如果该服务器发生故障，则使用单个中央服务器的实现也会失败。因此，我们使用一组服务器，每个服务器独立地实现状态机。由于状态机是确定性的，因此如果所有服务器都执行相同的命令序列，则它们将产生相同的状态序列和输出。然后，发出命令的客户端可以使用任何服务器为其生成的输出。</p>
+<p>为了保证所有服务器执行相同的状态机命令序列，我们实现了 Paxos 共识算法的一系列单独实例，第 i 个实例选择的值是序列中的第 i 个状态机命令。每个服务器在算法的每个实例中扮演所有角色（提议者、接受者和学习者）。目前，我假设服务器集是固定的，因此共识算法的所有实例都使用相同的 agent 集合。</p>
+<p>在正常操作中，单个服务器被选举为领导者，在共识算法的所有实例中充当杰出的提议者（唯一尝试发布提议的服务器）。客户端向领导者发送命令，领导者决定每个命令应出现在序列中的位置。如果领导者决定某个客户端命令应该是第 135 个命令，它会尝试将该命令选为共识算法第 135 个实例的值。通常会成功。它可能会因为故障而失败，或者因为另一台服务器也认为自己是领导者并且对第 135 个命令应该是什么有不同的想法。但共识算法保证最多可以选择一条命令作为第 135 条命令。</p>
+<p>这种方法高效的关键在于，在 Paxos 共识算法中，<strong>要提议的值直到第 2 阶段才被确定</strong>。回想一下，在完成提议者算法的第 1 阶段后，要么确定要提议的值，要么提议者可以自由提议任何值。</p>
+<p>我现在将描述 Paxos 状态机实现在正常操作期间如何工作。稍后，我将讨论可能出错的地方。我考虑当前任领导者刚刚失败并且选择了新领导者时会发生什么。 （系统启动是一种特殊情况，尚未提出任何命令。）</p>
+<p>新的领导者作为共识算法所有实例中的学习者，应该知道大多数已经选择的命令。假设它知道命令 1-134、138 和 139，即在共识算法的实例 1-134、138 和 139 中选择的值。 （稍后我们将看到命令序列中的这种间隙是如何出现的。）然后，它执行实例 135-137 以及大于 139 的所有实例的阶段 1。（我将在下面描述这是如何完成的。）假设这些执行的结果确定了实例 135 和 140 中建议的值，但在所有其他实例中使建议值不受约束。然后，领导者对实例 135 和 140 执行阶段 2，从而选择命令 135 和 140。</p>
+<p>领导者以及学习领导者知道的所有命令的任何其他服务器现在可以执行命令 1-135。然而，它无法执行命令 138-140（它也知道这一点），因为命令 136 和 137 尚未选择。领导者可以将客户端请求的接下来的两个命令作为命令 136 和 137。相反，我们让它立即填补空白，提出一个特殊的“无操作”命令，作为命令 136 和 137，使状态保持不变。 （它通过执行共识算法实例 136 和 137 的第 2 阶段来实现这一点。）一旦选择了这些无操作命令，就可以执行命令 138-140。现在已选择命令 1-140。领导者还完成了共识算法超过 140 个实例的第 1 阶段，并且可以在这些实例的第 2 阶段自由提出任何值。它将命令编号 141 分配给客户端请求的下一个命令，建议将其作为共识算法实例 141 的第 2 阶段中的值。它建议它收到的下一个客户端命令为命令 142，依此类推。</p>
+<p>领导者可以在得知其提议的命令 141 已被选择之前提出命令 142。它在提议命令 141 中发送的所有消息都可能丢失，并且在任何其他服务器获悉领导者提议的命令 141 之前选择命令 142。当领导者未能收到实例 141 中对其第 2 阶段消息的预期响应时，它将重新传输这些消息。如果一切顺利，其提议的命令将被选择。但是，它可能会先失败，从而在所选命令的序列中留下间隙。一般来说，假设领导者可以提前获得 α 个命令，也就是说，在选择命令 1 到 i 后，它可以提出命令 i + 1 到 i +α。然后可能会出现最多 α−1 个命令的间隙。</p>
+<p>新选择的领导者为无限多个共识算法实例执行第 1 阶段 - 在上面的场景中，对于实例 135-137 以及大于 139 的所有实例。对所有实例使用相同的提议编号，它可以通过向其他服务器发送一条合理的短消息来完成此操作。在第 1 阶段，接受者<strong>只有在已经收到过某个提议者针对该实例的第 2 阶段消息时，才会回复比简单 OK 更多的内容</strong>（在该场景中，只有实例 135 和 140 属于这种情况），否则就只回一个简单的 OK。因此，服务器（充当接受者）可以用一条合理的短消息回应所有实例。因此，执行第一阶段的无限多个实例不会造成任何问题。</p>
+<p>由于领导者的失败和新领导者的选举应该是罕见的事件，因此执行状态机命令（即对命令/值达成共识）的有效成本是仅执行共识算法的第 2 阶段的成本。可以证明，Paxos 共识算法的第 2 阶段在存在故障的情况下达成一致的成本是所有算法中可能的最小成本 [2]。因此，Paxos 算法本质上是最优的。</p>
+<p>对系统正常运行的讨论假设总是有一个领导者，除了当前领导者失败和选举新领导者之间的短暂时期之外。在异常情况下，领导人选举可能会失败。如果没有服务器充当领导者，则不会提出新命令。如果多个服务器认为它们是领导者，那么它们都可以在共识算法的同一实例中提出值，这可能会阻止任何值被选择。然而，安全性得到了保证——两个不同的服务器永远不会在选择作为第 i 个状态机命令的值上出现分歧。只需要选举一位领导者来确保进展。</p>
+<p>如果服务器集可以改变，那么必须有某种方法来确定哪些服务器实现共识算法的哪些实例。最简单的方法是通过状态机本身。当前的服务器集可以成为状态的一部分，并且可以使用普通的状态机命令进行更改。我们可以通过让执行共识算法实例 i + α 的服务器集合由执行第 i 个状态机命令后的状态指定来让领导者提前获得 α 命令。这允许简单地实现任意复杂的重新配置算法。</p>
+<h2 id="can-kao-wen-xian" id="参考文献">参考文献</h2>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p>[1] Michael J. Fischer, Nancy Lynch, and Michael S. Paterson. Impossibility of distributed consensus with one faulty process. <em>Journal of the ACM</em>, 32(2):374–382, April 1985.</p>
+</li>
+<li class="lvl-2">
+<p>[2] Idit Keidar and Sergio Rajsbaum. On the cost of fault-tolerant consensus when there are no faults—a tutorial. Technical Report MIT-LCS-TR-821, Laboratory for Computer Science, Massachusetts Institute of Technology, Cambridge, MA, 02139, May 2001. also published in SIGACT News 32(2) (June 2001).</p>
+</li>
+<li class="lvl-2">
+<p>[3] Leslie Lamport. The implementation of reliable distributed multiprocess systems. <em>Computer Networks</em>, 2:95–114, 1978.</p>
+</li>
+<li class="lvl-2">
+<p>[4] Leslie Lamport. Time, clocks, and the ordering of events in a distributed system. <em>Communications of the ACM</em>, 21(7):558–565, July 1978.</p>
+</li>
+<li class="lvl-2">
+<p>[5] Leslie Lamport. The part-time parliament. <em>ACM Transactions on Computer Systems</em>, 16(2):133–169, May 1998.</p>
+</li>
+</ul>
+</article>
+<div class="article-footer">
+    <section id="license">
+      <div class="header"><span>许可协议</span></div>
+      <div class="body"><p>本文采用 <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">署名-非商业性使用-相同方式共享 4.0 国际</a> 许可协议，转载请注明出处。</p>
+</div>
+    </section>
+    
+
+</div>
+
+<div class="related-wrap" id="read-next"><section class="body"><div class="item" id="prev"></div><div class="item" id="next"><div class="note">较早文章</div><a href="/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/">文档检索技术</a></div></section></div>
+
+
+
+
+
+
+<footer class="page-footer footnote"><hr><div class="sitemap" style="column-count:1;"><div class="sitemap-group"><span class="fs15">博客</span><a href="/">近期发布</a><a href="/blog/categories/">分类</a><a href="/blog/tags/">标签</a><a href="/blog/archives/">归档</a></div></div><div class="text"><p>本站由 <a href="/">HitoriKoishi</a> 使用 <a target="_blank" rel="noopener" href="https://github.com/xaoxuu/hexo-theme-stellar/tree/1.33.1">Stellar 1.33.1</a> 主题创建。本博客所有文章除特别声明外，均采用 <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> 许可协议，转载请注明出处。</p>
+</div></footer>
+<div class="main-mask" onclick="sidebar.dismiss()"></div></div><aside class="l_right">
+<div class="widgets">
+
+
+
+<widget class="widget-wrapper toc" id="data-toc" collapse="false"><div class="widget-header dis-select"><span class="name">本文目录</span><a class="cap-action" onclick="sidebar.toggleTOC()" ><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6h11m-11 6h11m-11 6h11M4 6h1v4m-1 0h2m0 8H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></a></div><div class="widget-body"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-yin-yan"><span class="toc-text">1 引言</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-gong-shi-suan-fa"><span class="toc-text">2 共识算法</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-ji-ben-gai-nian"><span class="toc-text">2.1 基本概念</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-2-xuan-zhi"><span class="toc-text">2.2 选值</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#ti-an-bian-hao"><span class="toc-text">提案编号</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#p-2-zhi-sheng-yi-ge-zhi"><span class="toc-text">P2：只剩一个值</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#p-2-a-wei-shi-yao-bu-neng-zhi-kan-bei-xuan-zhong-de"><span class="toc-text">P2a：为什么不能只看被选中的</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#p-2-b-p-1-yu-p-2-a-de-chong-tu"><span class="toc-text">P2b：P1 与 P2a 的冲突</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#p-2-c-zen-yao-man-zu-p-2-b"><span class="toc-text">P2c：怎么满足 P2b</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#proposer-de-qing-qiu"><span class="toc-text">proposer 的请求</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#liang-ge-jie-duan"><span class="toc-text">两个阶段</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#fang-qi-ti-an-shi-an-quan-de"><span class="toc-text">放弃提案是安全的</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-3-xue-xi-yi-xuan-zhong-de-zhi"><span class="toc-text">2.3 学习已选中的值</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-4-huo-xing-progress"><span class="toc-text">2.4 活性（Progress）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-5-shi-xian"><span class="toc-text">2.5 实现</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-zhuang-tai-ji-shi-xian"><span class="toc-text">3 状态机实现</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#can-kao-wen-xian"><span class="toc-text">参考文献</span></a></li></ol></div><div class="widget-footer"><a class="top" onclick="util.scrollTop()"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><!-- Icon from Solar by 480 Design - https://creativecommons.org/licenses/by/4.0/ --><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path stroke-linejoin="round" d="m9 15.5l3-3l3 3m-6-4l3-3l3 3"/><path d="M7 3.338A9.95 9.95 0 0 1 12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12c0-1.821.487-3.53 1.338-5"/></g></svg><span>回到顶部</span></a></div></widget>
+</div></aside><div class='float-panel'>
+  <button type='button' style='display:none' class='laptop-only rightbar-toggle mobile' onclick='sidebar.rightbar()'>
+    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6h11m-11 6h11m-11 6h11M4 6h1v4m-1 0h2m0 8H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+  </button>
+  <button type='button' style='display:none' class='mobile-only leftbar-toggle mobile' onclick='sidebar.leftbar()'>
+    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 11c0-3.771 0-5.657 1.172-6.828C4.343 3 6.229 3 10 3h4c3.771 0 5.657 0 6.828 1.172C22 5.343 22 7.229 22 11v2c0 3.771 0 5.657-1.172 6.828C19.657 21 17.771 21 14 21h-4c-3.771 0-5.657 0-6.828-1.172C2 18.657 2 16.771 2 13z"/><path id="sep" stroke-linecap="round" d="M5.5 10h6m-5 4h4m4.5 7V3"/></g></svg>
+  </button>
+</div>
+</div><div class="scripts">
+
+
+<script type="text/javascript">
+  window.canonical = {"originalHost":null,"officialHosts":["localhost"],"encoded":""};
+  const ctx = {
+    date_suffix: {
+      just: `刚刚`,
+      min: `分钟前`,
+      hour: `小时前`,
+      day: `天前`,
+    },
+    root : `/`,
+    tag_plugins: {
+      chat: Object.assign({"api":"https://siteinfo.listentothewind.cn/api/v1"}),
+    }
+  };
+
+  // required plugins (only load if needs)
+  if (`local_search`) {
+    ctx.search = {};
+    ctx.search.service = `local_search`;
+    if (ctx.search.service == 'local_search') {
+      let service_obj = Object.assign({}, `{"field":"all","path":"/search.json","content":true,"skip_search":null,"sort":"-date"}`);
+      ctx.search[ctx.search.service] = service_obj;
+    }
+  }
+  const def = {
+    avatar: `https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/avatar/round/3442075.svg`,
+    cover: `https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/cover/76b86c0226ffd.svg`,
+    loading: `https://api.iconify.design/eos-icons:three-dots-loading.svg?color=%231cd0fd`,
+  };
+  const deps = {
+    jquery: `https://gcore.jsdelivr.net/npm/jquery@3.7/dist/jquery.min.js`,
+    marked: `https://gcore.jsdelivr.net/npm/marked@13.0/lib/marked.umd.min.js`,
+    lazyload: `/%5Bobject%20Object%5D`
+  }
+  
+
+</script>
+
+<script type="text/javascript">
+  
+  function RunItem() {
+    this.list = []; // 存放回调函数
+    this.start = () => {
+      for (var i = 0; i < this.list.length; i++) {
+        this.list[i].run();
+      }
+    };
+    this.push = (fn, name, setRequestAnimationFrame = true) => {
+      let myfn = fn
+      if (setRequestAnimationFrame) {
+        myfn = () => {
+          utils.requestAnimationFrame(fn)
+        }
+      }
+      var f = new Item(myfn, name);
+      this.list.push(f);
+    };
+    this.remove = (name) => {
+      for (let index = 0; index < this.list.length; index++) {
+        const e = this.list[index];
+        if (e.name == name) {
+          this.list.splice(index, 1);
+        }
+      }
+    }
+    // 构造一个可以run的对象
+    function Item(fn, name) {
+      // 函数名称
+      this.name = name || fn.name;
+      // run方法
+      this.run = () => {
+        try {
+          fn()
+        } catch (error) {
+          console.log(error);
+        }
+      };
+    }
+  }
+
+  const utils = {
+    // 懒加载 css https://github.com/filamentgroup/loadCSS
+    css: (href, before, media, attributes) => {
+      var doc = window.document;
+      var ss = doc.createElement("link");
+      var ref;
+      if (before) {
+        ref = before;
+      } else {
+        var refs = (doc.body || doc.getElementsByTagName("head")[0]).childNodes;
+        ref = refs[refs.length - 1];
+      }
+      var sheets = doc.styleSheets;
+      if (attributes) {
+        for (var attributeName in attributes) {
+          if (attributes.hasOwnProperty(attributeName)) {
+            ss.setAttribute(attributeName, attributes[attributeName]);
+          }
+        }
+      }
+      ss.rel = "stylesheet";
+      ss.href = href;
+      ss.media = "only x";
+      function ready(cb) {
+        if (doc.body) {
+          return cb();
+        }
+        setTimeout(function () {
+          ready(cb);
+        });
+      }
+      ready(function () {
+        ref.parentNode.insertBefore(ss, before ? ref : ref.nextSibling);
+      });
+      var onloadcssdefined = function (cb) {
+        var resolvedHref = ss.href;
+        var i = sheets.length;
+        while (i--) {
+          if (sheets[i].href === resolvedHref) {
+            return cb();
+          }
+        }
+        setTimeout(function () {
+          onloadcssdefined(cb);
+        });
+      };
+      function loadCB() {
+        if (ss.addEventListener) {
+          ss.removeEventListener("load", loadCB);
+        }
+        ss.media = media || "all";
+      }
+      if (ss.addEventListener) {
+        ss.addEventListener("load", loadCB);
+      }
+      ss.onloadcssdefined = onloadcssdefined;
+      onloadcssdefined(loadCB);
+      return ss;
+    },
+
+    js: (src, opt) => new Promise((resolve, reject) => {
+      var script = document.createElement('script');
+      if (src.startsWith('/')) {
+        src = ctx.root + src.substring(1);
+      }
+      script.src = src;
+      if (opt) {
+        for (let key of Object.keys(opt)) {
+          script[key] = opt[key]
+        }
+      } else {
+        // 默认异步，如果需要同步，第二个参数传入 {} 即可
+        script.async = true
+      }
+      script.onerror = reject
+      script.onload = script.onreadystatechange = function () {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        script.onload = script.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(script)
+    }),
+
+    jq: (fn) => {
+      if (typeof jQuery === 'undefined') {
+        utils.js(deps.jquery).then(fn)
+      } else {
+        fn()
+      }
+    },
+
+    onLoading: (el) => {
+      if (el) {
+        $(el).append('<div class="loading-wrap"><svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" preserveAspectRatio="xMidYMid meet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path stroke-dasharray="60" stroke-dashoffset="60" stroke-opacity=".3" d="M12 3C16.9706 3 21 7.02944 21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="1.3s" values="60;0"/></path><path stroke-dasharray="15" stroke-dashoffset="15" d="M12 3C16.9706 3 21 7.02944 21 12"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.3s" values="15;0"/><animateTransform attributeName="transform" dur="1.5s" repeatCount="indefinite" type="rotate" values="0 12 12;360 12 12"/></path></g></svg></div>');
+      }
+    },
+    onLoadSuccess: (el) => {
+      if (el) {
+        $(el).find('.loading-wrap').remove();
+      }
+    },
+    onLoadFailure: (el) => {
+      if (el) {
+        $(el).find('.loading-wrap svg').remove();
+        $(el).find('.loading-wrap').append('<svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" preserveAspectRatio="xMidYMid meet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="60" stroke-dashoffset="60" d="M12 3L21 20H3L12 3Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.5s" values="60;0"/></path><path stroke-dasharray="6" stroke-dashoffset="6" d="M12 10V14"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.6s" dur="0.2s" values="6;0"/></path></g><circle cx="12" cy="17" r="1" fill="currentColor" fill-opacity="0"><animate fill="freeze" attributeName="fill-opacity" begin="0.8s" dur="0.4s" values="0;1"/></circle></svg>');
+        $(el).find('.loading-wrap').addClass('error');
+      }
+    },
+    request: (el, url, callback, onFailure) => {
+      const maxRetry = 3;
+      let retryCount = 0;
+
+      return new Promise((resolve, reject) => {
+        const load = () => {
+          utils.onLoading?.(el);
+
+          let timedOut = false;
+          const timeout = setTimeout(() => {
+            timedOut = true;
+            console.warn('[request] 超时:', url);
+
+            if (++retryCount >= maxRetry) {
+              utils.onLoadFailure?.(el);
+              onFailure?.();
+              reject('请求超时');
+            } else {
+              setTimeout(load, 1000);
+            }
+          }, 5000);
+
+          fetch(url).then(resp => {
+            if (timedOut) return;
+            clearTimeout(timeout);
+
+            if (!resp.ok) throw new Error('响应失败');
+            return resp;
+          }).then(data => {
+            if (timedOut) return;
+            utils.onLoadSuccess?.(el);
+            callback(data);
+            resolve(data);
+          }).catch(err => {
+            clearTimeout(timeout);
+            console.warn('[request] 错误:', err);
+
+            if (++retryCount >= maxRetry) {
+              utils.onLoadFailure?.(el);
+              onFailure?.();
+              reject(err);
+            } else {
+              setTimeout(load, 1000);
+            }
+          });
+        };
+
+        load();
+      });
+    },
+    requestWithoutLoading: (url, options = {}, maxRetry = 2, timeout = 5000) => {
+      return new Promise((resolve, reject) => {
+        let retryCount = 0;
+
+        const tryRequest = () => {
+          let timedOut = false;
+          const timer = setTimeout(() => {
+            timedOut = true;
+            if (++retryCount > maxRetry) reject('timeout');
+            else tryRequest();
+          }, timeout);
+
+          fetch(url, options)
+            .then(resp => {
+              clearTimeout(timer);
+              if (!resp.ok) throw new Error('bad response');
+              resolve(resp);
+            })
+            .catch(err => {
+              clearTimeout(timer);
+              if (++retryCount > maxRetry) reject(err);
+              else setTimeout(tryRequest, 500);
+            });
+        };
+
+        tryRequest();
+      });
+    },
+    /********************** requestAnimationFrame ********************************/
+    // 1、requestAnimationFrame 会把每一帧中的所有 DOM 操作集中起来，在一次重绘或回流中就完成，并且重绘或回流的时间间隔紧紧跟随浏览器的刷新频率，一般来说，这个频率为每秒60帧。
+    // 2、在隐藏或不可见的元素中，requestAnimationFrame 将不会进行重绘或回流，这当然就意味着更少的的 cpu，gpu 和内存使用量。
+    requestAnimationFrame: (fn) => {
+      if (!window.requestAnimationFrame) {
+        window.requestAnimationFrame = window.requestAnimationFrame || window.mozRequestAnimationFrame || window.webkitRequestAnimationFrame;
+      }
+      window.requestAnimationFrame(fn)
+    },
+    dark: {},
+  };
+
+  // utils.dark.mode 当前模式 dark or light
+  // utils.dark.toggle() 暗黑模式触发器
+  // utils.dark.push(callBack[,"callBackName"]) 传入触发器回调函数
+  utils.dark.method = {
+    toggle: new RunItem(),
+  };
+  utils.dark = Object.assign(utils.dark, {
+    push: utils.dark.method.toggle.push,
+  });
+</script>
+<script>
+  const sidebar = {
+    leftbar: () => {
+      if (l_body) {
+        l_body.toggleAttribute('leftbar');
+        l_body.removeAttribute('rightbar');
+      }
+    },
+    rightbar: () => {
+      if (l_body) {
+        l_body.toggleAttribute('rightbar');
+        l_body.removeAttribute('leftbar');
+      }
+    },
+    dismiss: () => {
+      if (l_body) {
+        l_body.removeAttribute('leftbar');
+        l_body.removeAttribute('rightbar');
+      }
+    },
+    toggleTOC: () => {
+      document.querySelector('#data-toc').classList.toggle('collapse');
+    }
+  }
+</script>
+<script type="text/javascript">
+  (() => {
+    const tagSwitchers = document.querySelectorAll('.tag-subtree.parent-tag > a > .tag-switcher-wrapper')
+    for (const tagSwitcher of tagSwitchers) {
+      tagSwitcher.addEventListener('click', (e) => {
+        const parent = e.target.closest('.tag-subtree.parent-tag')
+        parent.classList.toggle('expanded')
+        e.preventDefault()
+      })
+    }
+
+    // Get active tag from query string, then activate it.
+    const urlParams = new URLSearchParams(window.location.search)
+    const activeTag = urlParams.get('tag')
+    if (activeTag) {
+      let tag = document.querySelector(`.tag-subtree[data-tag="${activeTag}"]`)
+      if (tag) {
+        tag.querySelector('a').classList.add('active')
+        
+        while (tag) {
+          tag.classList.add('expanded')
+          tag = tag.parentElement.closest('.tag-subtree.parent-tag')
+        }
+      }
+    }
+  })()
+</script>
+
+<script async src="https://gcore.jsdelivr.net/npm/vanilla-lazyload@19.1/dist/lazyload.min.js"></script>
+<script>
+  // https://www.npmjs.com/package/vanilla-lazyload
+  // Set the options globally
+  // to make LazyLoad self-initialize
+  window.lazyLoadOptions = {
+    elements_selector: ".lazy",
+    callback_loaded: (el) => {
+      el.classList.add('loaded');
+      const wrapper = el.closest('.lazy-box');
+      const icon = wrapper?.querySelector('.lazy-icon');
+      if (icon) icon.remove();
+    }
+  };
+  // Listen to the initialization event
+  // and get the instance of LazyLoad
+  window.addEventListener(
+    "LazyLoad::Initialized",
+    function (event) {
+      window.lazyLoadInstance = event.detail.instance;
+    },
+    false
+  );
+  document.addEventListener('DOMContentLoaded', function () {
+    window.lazyLoadInstance?.update();
+  });
+
+  window.wrapLazyloadImages = (container) => {
+    if (typeof container === 'string') {
+      container = document.querySelector(container);
+    }
+    if (!container) return;
+    
+    const images = container.querySelectorAll('img');
+    images.forEach((img) => {
+      if (img.classList.contains('lazy')) return;
+
+      const src = img.getAttribute('src');
+      if (!src) return;
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'lazy-box';
+
+      const newImg = img.cloneNode();
+      newImg.removeAttribute('src');
+      newImg.setAttribute('data-src', src);
+      newImg.classList.add('lazy');
+
+      const icon = document.createElement('div');
+      icon.className = 'lazy-icon';
+      if (def.loading) {
+        icon.style.backgroundImage = `url("${def.loading}")`;
+      }
+
+      wrapper.appendChild(newImg);
+      wrapper.appendChild(icon);
+
+      img.replaceWith(wrapper);
+    });
+
+    // 通知 LazyLoad 更新
+    if (window.lazyLoadInstance?.update) {
+      window.lazyLoadInstance.update();
+    }
+  }
+  
+</script>
+
+<!-- required -->
+<script src="/js/main.js?v=1.33.1" defer></script>
+
+<script type="text/javascript">
+  const applyTheme = (theme) => {
+    if (theme === 'auto') {
+      document.documentElement.removeAttribute('data-theme')
+    } else {
+      document.documentElement.setAttribute('data-theme', theme)
+    }
+
+    // applyThemeToGiscus(theme)
+  }
+
+  // FIXME: 这会导致无法使用 preferred_color_scheme 以外的主题
+  const applyThemeToGiscus = (theme) => {
+    // theme = theme === 'auto' ? 'preferred_color_scheme' : theme
+    const cmt = document.getElementById('giscus')
+    if (cmt) {
+      // This works before giscus load.
+      cmt.setAttribute('data-theme', theme)
+    }
+
+    const iframe = document.querySelector('#comments > section.giscus > iframe')
+    if (iframe) {
+      // This works after giscus loaded.
+      const src = iframe.src
+      const newSrc = src.replace(/theme=[\w]+/, `theme=${theme}`)
+      iframe.src = newSrc
+    }
+  }
+
+  const switchTheme = () => {
+    // light -> dark -> auto -> light -> ...
+    const currentTheme = document.documentElement.getAttribute('data-theme')
+    let newTheme;
+    switch (currentTheme) {
+      case 'light':
+        newTheme = 'dark'
+        break
+      case 'dark':
+        newTheme = 'auto'
+        break
+      default:
+        newTheme = 'light'
+    }
+    applyTheme(newTheme)
+    window.localStorage.setItem('Stellar.theme', newTheme)
+    utils.dark.mode = newTheme === 'auto' ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : newTheme;
+    utils.dark.method.toggle.start();
+
+    const messages = {
+      light: `切换到浅色模式`,
+      dark: `切换到深色模式`,
+      auto: `切换到跟随系统配色`,
+    }
+    hud?.toast?.(messages[newTheme])
+  }
+
+  (() => {
+    // Apply user's preferred theme, if any.
+    const theme = window.localStorage.getItem('Stellar.theme')
+    if (theme !== null) {
+      applyTheme(theme)
+    } else {
+      utils.dark.mode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    utils.dark.method.toggle.start();
+  })()
+</script>
+
+
+<!-- optional -->
+
+
+
+<script defer>
+  window.addEventListener('DOMContentLoaded', (event) => {
+    ctx.services = Object.assign({}, JSON.parse(`{"mdrender":{"js":"/js/services/mdrender.js"},"siteinfo":{"js":"/js/services/siteinfo.js","api":null},"ghinfo":{"js":"/js/services/ghinfo.js"},"rating":{"js":"/js/services/rating.js","api":"https://star-vote.xaox.cc/api/rating"},"vote":{"js":"/js/services/vote.js","api":"https://star-vote.xaox.cc/api/vote"},"sites":{"js":"/js/services/sites.js"},"friends":{"js":"/js/services/friends.js"},"friends_and_posts":{"js":"/js/services/friends_and_posts.js"},"timeline":{"js":"/js/services/timeline.js"},"fcircle":{"js":"/js/services/fcircle.js"},"weibo":{"js":"/js/services/weibo.js"},"memos":{"js":"/js/services/memos.js"},"voice":{"js":"/js/plugins/voice.js"},"video":{"js":"/js/plugins/video.js"},"download-file":{"js":"/js/plugins/download-file.js"},"twikoo":{"js":"/js/services/twikoo_latest_comment.js"},"waline":{"js":"/js/services/waline_latest_comment.js"},"artalk":{"js":"/js/services/artalk_latest_comment.js"},"giscus":{"js":"/js/services/giscus_latest_comment.js"},"contributors":{"edit_this_page":{"_posts/":null,"wiki/stellar/":"https://github.com/xaoxuu/hexo-theme-stellar-docs/blob/main/"},"js":"/js/services/contributors.js"}}`));
+    for (let id of Object.keys(ctx.services)) {
+      const js = ctx.services[id].js;
+      if (id == 'siteinfo') {
+        ctx.cardlinks = document.querySelectorAll('a.link-card[cardlink]');
+        if (ctx.cardlinks?.length > 0) {
+          utils.js(js, { defer: true }).then(function () {
+            setCardLink(ctx.cardlinks);
+          });
+        }
+      } else if (id == 'voice') {
+        ctx.voiceAudios = document.querySelectorAll('.voice>audio');
+        if (ctx.voiceAudios?.length > 0) {
+          utils.js(js, { defer: true }).then(function () {
+            createVoiceDom(ctx.voiceAudios);
+          });
+        }
+      } else if (id == 'video') {
+        ctx.videos = document.querySelectorAll('.video>video');
+        if (ctx.videos?.length > 0) {
+          utils.js(js, { defer: true }).then(function () {
+            videoEvents(ctx.videos);
+          });
+        }
+      } else if (id == 'download-file') {
+        ctx.files = document.querySelectorAll('.file');
+        if (ctx.files?.length > 0) {
+          utils.js(js, { defer: true }).then(function () {
+            downloadFileEvent(ctx.files);
+          });
+        }
+      } else {
+        const els = document.getElementsByClassName(`ds-${id}`);
+        if (els?.length > 0) {
+          utils.jq(() => {
+            if (id == 'timeline' || 'memos' || 'marked') {
+              utils.js(deps.marked).then(function () {
+                utils.js(js, { defer: true });
+              });
+            } else {
+              utils.js(js, { defer: true });
+            }
+          });
+        }
+      }
+    }
+
+    // chat iphone time
+    let phoneTimes = document.querySelectorAll('.chat .status-bar .time');
+
+    if (phoneTimes.length > 0) {
+      NowTime();
+      var date = new Date();
+      var sec = date.getSeconds();
+      var firstAdjustInterval = setInterval(firstAdjustTime, 1000 * (60 - sec));
+    }
+
+    function firstAdjustTime() {
+      NowTime();
+      clearInterval(firstAdjustInterval);
+      setInterval(NowTime, 1000 * 60);
+    }
+
+    function NowTime() {
+      for (let i = 0; i < phoneTimes.length; ++i) {
+        var timeSpan = phoneTimes[i];
+        var date = new Date();
+        var hour = date.getHours();
+        var min = date.getMinutes();
+        timeSpan.innerHTML = check(hour) + ":" + check(min);
+      }
+    };
+
+    function check(val) {
+      if (val < 10) {
+        return ("0" + val);
+      }
+      return (val);
+    }
+
+    // chat quote
+    const chat_quote_obverser = new IntersectionObserver((entries, observer) => {
+      entries.filter((entry) => { return entry.isIntersecting }).sort((a, b) => a.intersectionRect.y !== b.intersectionRect.y ? a.intersectionRect.y - b.intersectionRect.y : a.intersectionRect.x - b.intersectionRect.x).forEach((entry, index) => {
+          observer.unobserve(entry.target);
+          setTimeout(() => {
+            entry.target.classList.add('quote-blink');
+            setTimeout(() => {
+              entry.target.classList.remove('quote-blink');
+            }, 1000);
+          }, Math.max(100, 16) * (index + 1));
+        });
+    });
+
+    var chatQuotes = document.querySelectorAll(".chat .talk .quote");
+    chatQuotes.forEach((quote) => {
+      quote.addEventListener('click', function () {
+        var chatCellDom = document.getElementById("quote-" + quote.getAttribute("quotedCellTag"));
+        if (chatCellDom) {
+          var chatDiv = chatCellDom.parentElement;
+          var mid = chatDiv.clientHeight / 2;
+          var offsetTop = chatCellDom.offsetTop;
+          if (offsetTop > mid - chatCellDom.clientHeight / 2) {
+            chatDiv.scrollTo({
+              top: chatCellDom.offsetTop - mid + chatCellDom.clientHeight / 2,
+              behavior: "smooth"
+            });
+          } else {
+            chatDiv.scrollTo({
+              top: 0,
+              behavior: "smooth"
+            });
+          }
+          chat_quote_obverser.observe(chatCellDom);
+        }
+      });
+    });
+  });
+</script>
+
+<script>
+  window.addEventListener('DOMContentLoaded', (event) => {
+    ctx.search = {
+      path: `/search.json`,
+    }
+    utils.js('/js/search/local-search.js', { defer: true });
+  });
+</script><script>
+  window.FPConfig = {
+    delay: 0,
+    ignoreKeywords: [],
+    maxRPS: 5,
+    hoverDelay: 25
+  };
+</script>
+<script defer src="https://gcore.jsdelivr.net/npm/flying-pages@2/flying-pages.min.js"></script><script>
+  ctx.fancybox = {
+    selector: `.timenode p>img`,
+    css: `https://gcore.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.css`,
+    js: `https://gcore.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.umd.js`
+  };
+  var selector = '[data-fancybox]:not(.error), .with-fancybox .atk-content img:not([atk-emoticon])';
+  if (ctx.fancybox.selector) {
+    selector += `, ${ctx.fancybox.selector}`
+  }
+  var needFancybox = document.querySelectorAll(selector).length !== 0;
+  if (!needFancybox) {
+    const memos = document.getElementsByClassName('ds-memos');
+    if (memos != undefined && memos.length > 0) {
+      needFancybox = true;
+    }
+    const fancybox = document.getElementsByClassName('with-fancybox');
+    if (fancybox != undefined && fancybox.length > 0) {
+      needFancybox = true;
+    }
+  }
+  if (needFancybox) {
+    utils.css(ctx.fancybox.css);
+    utils.js(ctx.fancybox.js, { defer: true }).then(function () {
+      Fancybox.bind(selector, {
+        hideScrollbar: false,
+        Thumbs: {
+          autoStart: false,
+        },
+        caption: (fancybox, slide) => {
+          return slide.triggerEl.alt || slide.triggerEl.dataset.caption || null
+        }
+      });
+    })
+  }
+</script>
+<script>
+  window.addEventListener('DOMContentLoaded', (event) => {
+    const swiper_api = document.getElementById('swiper-api');
+    if (swiper_api != undefined) {
+      utils.css(`https://unpkg.com/swiper@10.3/swiper-bundle.min.css`);
+      utils.js(`https://unpkg.com/swiper@10.3/swiper-bundle.min.js`, { defer: true }).then(function () {
+        const effect = swiper_api.getAttribute('effect') || '';
+        var swiper = new Swiper('.swiper#swiper-api', {
+          slidesPerView: 'auto',
+          spaceBetween: 8,
+          centeredSlides: true,
+          effect: effect,
+          rewind: true,
+          pagination: {
+            el: '.swiper-pagination',
+            clickable: true,
+          },
+          navigation: {
+            nextEl: '.swiper-button-next',
+            prevEl: '.swiper-button-prev',
+          },
+        });
+      })
+    }
+  });
+</script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    window.codeElements = document.querySelectorAll('.code');
+    if (window.codeElements.length > 0) {
+      ctx.copycode = {
+        default_text: `Copy`,
+        success_text: `Copied`,
+        toast: `复制成功`,
+      };
+      utils.js('/js/plugins/copycode.js');
+    }
+  });
+</script>
+
+
+<!-- inject -->
+
+</div></body></html>

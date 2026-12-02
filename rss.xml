@@ -15,8 +15,36 @@
     <atom:link href="https://hitorikoishi.github.io/rss.xml" rel="self" type="application/rss+xml"/>
     
     <description></description>
-    <pubDate>Sat, 22 Aug 2026 08:54:46 GMT</pubDate>
+    <pubDate>Wed, 02 Dec 2026 09:08:13 GMT</pubDate>
     <generator>http://hexo.io/</generator>
+    
+    <item>
+      <title>paxos-笔记</title>
+      <link>https://hitorikoishi.github.io/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/</link>
+      <guid>https://hitorikoishi.github.io/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/</guid>
+      <pubDate>Wed, 02 Dec 2026 09:04:25 GMT</pubDate>
+      
+        
+        
+          
+          
+      <description>&lt;h2 id=&quot;1-yin-yan&quot; id=&quot;1-引言&quot;&gt;1 引言&lt;/h2&gt;
+&lt;p&gt;用于实现容错分布式系统的 Paxos 算法一直被认为难以理解，也许是因为最初的表述对许多读者来说就像天书（希腊文）一样</description>
+          
+        
+      
+      
+      
+      
+      
+      <category domain="https://hitorikoishi.github.io/tags/%E5%88%86%E5%B8%83%E5%BC%8F%E7%B3%BB%E7%BB%9F/">分布式系统</category>
+      
+      <category domain="https://hitorikoishi.github.io/tags/paxos/">paxos</category>
+      
+      
+      <comments>https://hitorikoishi.github.io/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/#disqus_thread</comments>
+      
+    </item>
     
     <item>
       <title>文档检索技术</title>
@@ -222,9 +250,9 @@ $$
         
           
           
-      <description>&lt;p&gt;使用了单一主控方式，master仅储存文件的元数据，包括区块命名空间，文件和区块的映射，以及每个区块副本的位置，这些都直接存储在master的内存里，因此访问速度很快&lt;/p&gt;
-&lt;p&gt;操作日志很重要，是元数据的持久性记录，并且充当了定义并发操作顺序的逻辑时间线&lt;/p&gt;
-&lt;h2</description>
+      <description>&lt;blockquote&gt;
+&lt;p&gt;论文：&lt;em&gt;The Google File System&lt;/em&gt;，Sanjay Ghemawat, Howard Gobioff, Shun-Tak Leung，SOSP 2003。&lt;/p&gt;
+&lt;p&gt;术语约定：下文统一用</description>
           
         
       
@@ -234,7 +262,7 @@ $$
       
       <category domain="https://hitorikoishi.github.io/tags/GFS/">GFS</category>
       
-      <category domain="https://hitorikoishi.github.io/tags/Go/">Go</category>
+      <category domain="https://hitorikoishi.github.io/tags/%E5%88%86%E5%B8%83%E5%BC%8F%E7%B3%BB%E7%BB%9F/">分布式系统</category>
       
       
       <comments>https://hitorikoishi.github.io/2025/06/21/Google-File-System-%E7%AC%94%E8%AE%B0/#disqus_thread</comments>
