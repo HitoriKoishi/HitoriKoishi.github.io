@@ -1,0 +1,1178 @@
+
+<!DOCTYPE html><html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="hexo-theme" content="https://github.com/xaoxuu/hexo-theme-stellar/tree/1.33.1" theme-name="Stellar" theme-version="1.33.1">
+  
+  
+  <meta name="generator" content="Hexo 7.3.0">
+  <meta http-equiv='x-dns-prefetch-control' content='on' />
+  
+  <meta name="renderer" content="webkit">
+  <meta name="force-rendering" content="webkit">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge,chrome=1">
+  <meta name="HandheldFriendly" content="True" >
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000">
+  <meta name="theme-color" content="#f9fafb">
+  <title>raft-extend-笔记 - 「昨日，你与云」</title>
+
+  
+    <meta name="description" content="Raft 论文笔记  这篇论文是 Ongaro 和 Ousterhout 在 2014 年发表的 In Search of an Understandable Consensus Algorithm 的扩展版。它介绍 Raft 如何管理复制 Log，目标不只是让算法正确、高效，更重要的是让它容易被理解、容易正确地实现。下面主要记机制，Paxos 的背景和实验部分会简略一些。这里讲的是论文里的原始">
+<meta property="og:type" content="article">
+<meta property="og:title" content="raft-extend-笔记">
+<meta property="og:url" content="https://hitorikoishi.github.io/2026/12/12/raft-extend-%E7%AC%94%E8%AE%B0/">
+<meta property="og:site_name" content="「昨日，你与云」">
+<meta property="og:description" content="Raft 论文笔记  这篇论文是 Ongaro 和 Ousterhout 在 2014 年发表的 In Search of an Understandable Consensus Algorithm 的扩展版。它介绍 Raft 如何管理复制 Log，目标不只是让算法正确、高效，更重要的是让它容易被理解、容易正确地实现。下面主要记机制，Paxos 的背景和实验部分会简略一些。这里讲的是论文里的原始">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-12T04:18:19.000Z">
+<meta property="article:modified_time" content="2026-12-12T05:38:00.337Z">
+<meta property="article:author" content="HitoriKoishi">
+<meta property="article:tag" content="分布式系统">
+<meta property="article:tag" content="raft">
+<meta name="twitter:card" content="summary">
+  
+  
+  
+  <meta name="keywords" content="分布式系统,raft">
+
+  <!-- feed -->
+  
+    <link rel="alternate" href="/rss.xml" title="「昨日，你与云」" type="application/rss+xml">
+  
+
+  <link rel="stylesheet" href="/css/main.css?v=1.33.1">
+
+
+  
+    <link rel="shortcut icon" href="/img/avatar.jpg">
+  
+
+  
+
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"HitoriKoishi","sameAs":[]},"dateCreated":"2026-12-12T12:18:19+08:00","dateModified":"2026-12-12T13:38:00+08:00","datePublished":"2026-12-12T12:18:19+08:00","description":"","headline":"raft-extend-笔记","mainEntityOfPage":{"@type":"WebPage","@id":"https://hitorikoishi.github.io/2026/12/12/raft-extend-%E7%AC%94%E8%AE%B0/"},"publisher":{"@type":"Organization","name":"HitoriKoishi","sameAs":[]},"url":"https://hitorikoishi.github.io/2026/12/12/raft-extend-%E7%AC%94%E8%AE%B0/","keywords":"分布式系统, raft","image":[]}</script>
+  
+</head>
+<body><div class="sitebg"><div class="siteblur"></div></div>
+
+<div class="l_body content" id="start" layout="post" type="tech" ><aside class="l_left"><div class="sidebg"></div><div class="leftbar-container">
+
+
+<header class="header"><div class="logo-wrap"><a class="avatar" href="/about/"><div class="bg" style="opacity:0;background-image:url(https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/avatar/round/rainbow64@3x.webp);"></div><img no-lazy class="avatar" src="/img/avatar.jpg" onerror="javascript:this.classList.add('error');this.src='https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/image/2659360.svg';"></a><a class="title" href="/"><div class="main">Aris</div><div class="sub normal cap">记录学习</div><div class="sub hover cap" style="opacity:0">分享折腾</div></a></div></header>
+
+<div class="nav-area">
+
+<nav class="menu dis-select"></nav>
+</div>
+<div class="widgets">
+<div class="search-wrapper" id="search-wrapper"><form class="search-form"><a class="search-button" onclick="document.getElementById(&quot;search-input&quot;).focus();"><svg t="1705074644177" viewBox="0 0 1025 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="1560" width="200" height="200"><path d="M1008.839137 935.96571L792.364903 719.491476a56.783488 56.783488 0 0 0-80.152866 0 358.53545 358.53545 0 1 1 100.857314-335.166073 362.840335 362.840335 0 0 1-3.689902 170.145468 51.248635 51.248635 0 1 0 99.217358 26.444296 462.057693 462.057693 0 1 0-158.255785 242.303546l185.930047 185.725053a51.248635 51.248635 0 0 0 72.568068 0 51.248635 51.248635 0 0 0 0-72.978056z" p-id="1561"></path><path d="M616.479587 615.969233a50.428657 50.428657 0 0 0-61.498362-5.534852 174.655348 174.655348 0 0 1-177.525271 3.484907 49.403684 49.403684 0 0 0-58.833433 6.76482l-3.074918 2.869923a49.403684 49.403684 0 0 0 8.609771 78.10292 277.767601 277.767601 0 0 0 286.992355-5.739847 49.403684 49.403684 0 0 0 8.404776-76.667958z" p-id="1562"></path></svg></a><input type="text" class="search-input" id="search-input" placeholder="站内搜索"></form><div id="search-result"></div><div class="search-no-result">没有找到内容！</div></div>
+
+
+
+<widget class="widget-wrapper recent post-list"><div class="widget-header dis-select"><span class="name">最近更新</span></div><div class="widget-body fs14"><a class="item title" href="/2026/12/12/raft-extend-%E7%AC%94%E8%AE%B0/"><span class="title">raft-extend-笔记</span></a><a class="item title" href="/2025/06/24/Go%E8%AF%AD%E8%A8%80%E5%8F%82%E8%80%83%E6%89%8B%E5%86%8C/"><span class="title">Go语言参考手册</span></a><a class="item title" href="/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/"><span class="title">paxos-笔记</span></a><a class="item title" href="/2025/06/21/Google-File-System-%E7%AC%94%E8%AE%B0/"><span class="title">Google File System 笔记</span></a><a class="item title" href="/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/"><span class="title">文档检索技术</span></a><a class="item title" href="/2026/08/03/%E7%9C%8B%E5%8D%97%E5%A4%A7%E7%A7%91%E7%A0%94%E7%AD%91%E5%9F%BA%E6%9C%89%E6%84%9F/"><span class="title">看南大科研筑基有感</span></a><a class="item title" href="/2026/06/24/RAG%E5%85%AB%E8%82%A1/"><span class="title">RAG八股</span></a><a class="item title" href="/2026/06/26/LLM%E6%96%87%E6%A1%A3%E6%A0%A1%E5%8B%98/"><span class="title">文档LLM校勘</span></a><a class="item title" href="/2025/11/24/Python%E6%97%A5%E5%BF%97%E5%BA%93loguru/"><span class="title">Python日志库loguru</span></a><a class="item title" href="/2025/10/20/LLM-CS336/"><span class="title">LLM-CS336</span></a></div></widget>
+</div>
+<footer class="footer dis-select"><div class="social-wrap"><a class="social" href="https://github.com/HitoriKoishi" target="_blank" rel="external nofollow noopener noreferrer"><img src="https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/social/08a41b181ce68.svg"/></a></div></footer>
+</div></aside><div class="l_main" id="main">
+
+
+
+
+
+<div class="article banner top">
+  <div class="content">
+    <div class="top bread-nav footnote"><div class="left"><div class="flex-row" id="breadcrumb"><a class="cap breadcrumb" href="/">主页</a>
+<span class="sep"></span><a class="cap breadcrumb" href="/">文章</a></div>
+<div class="flex-row" id="post-meta"><span class="text created">发布于：<time datetime="2026-12-12T04:18:19.000Z">2026-12-12</time></span><span class="sep updated"></span><span class="text updated">更新于：<time datetime="2026-12-12T05:38:00.337Z">2026-12-12</time></span></div></div></div>
+    
+    <div class="bottom only-title">
+      
+      <div class="text-area">
+        <h1 class="text title"><span>raft-extend-笔记</span></h1>
+        
+      </div>
+    </div>
+    
+  </div>
+  </div><article class="md-text content"><h1 id="raft-lun-wen-bi-ji" id="Raft-论文笔记">Raft 论文笔记</h1>
+<blockquote>
+<p>这篇论文是 Ongaro 和 Ousterhout 在 2014 年发表的 <em>In Search of an Understandable Consensus Algorithm</em> 的扩展版。它介绍 Raft 如何管理复制 Log，目标不只是让算法正确、高效，更重要的是让它容易被理解、容易正确地实现。下面主要记机制，Paxos 的背景和实验部分会简略一些。这里讲的是论文里的原始 Raft，不包括后来实现的 PreVote、CheckQuorum 等扩展。</p>
+</blockquote>
+<blockquote>
+<p>本文统一使用 Leader、Follower、Candidate、Term、Log、Log Entry、Majority、Snapshot、State Machine，以及 Commit、Apply。Leader 是领导者，负责接收客户端命令、复制 Log 并决定 Commit；Follower 是跟随者，被动响应 Leader 和 Candidate 的 RPC；Candidate 是候选者，选举过程中试图成为 Leader。Term 是任期，也是 Raft 用来识别过期信息的逻辑时钟；Log 是复制日志；Log Entry 是 Log 中的一条记录。Majority 是完整集群的严格多数；Snapshot 是已经 Apply 的 Log 前缀的稳定状态；State Machine 是执行 Log Entry 的确定性状态机。Commit 表示一条 Log Entry 已经安全，可以执行；Apply 表示把它真正执行到 State Machine，两者不是同一个动作。正文不再混用这些词的其他中文说法。RequestVote、AppendEntries、InstallSnapshot 保留 RPC 原名，currentTerm、votedFor、commitIndex、lastApplied、nextIndex、matchIndex 等状态变量也保留原名。</p>
+</blockquote>
+<h2 id="yi-cong-fu-zhi-state-machine-li-jie-raft" id="一、从复制-State-Machine-理解-Raft">一、从复制 State Machine 理解 Raft</h2>
+<p>Raft 通常用在复制 State Machine 里。一组服务器各自运行一个确定性 State Machine，各自保存一份 Log，Log 里是一串要交给 State Machine 执行的命令。只要大家按相同顺序执行相同命令，确定性 State Machine 就会得到相同状态和相同输出。所以对外的关键不是某台服务器自己算对了什么，而是大家的 Log 不能在不同位置装上不同命令。</p>
+<p>共识模块负责让这些 Log 最终保持一致。服务器即使有一部分故障，剩下的服务器也要能继续工作。Raft 的做法是先选出一个 Leader，由 Leader 接收客户端命令、追加 Log 并复制给其他服务器，再决定什么时候可以把 Log Entry Apply 到 State Machine。客户端如果找到的不是 Leader，Follower 会把它引导到 Leader 那里。</p>
+<p>这里要区分安全性和可用性。安全性是说在任何非拜占庭条件下都不能返回错误结果，消息可以延迟、丢失、重复、乱序，网络也可以分区，但已经确定的事情不能被推翻。可用性是说只要 Majority 服务器还能运行并且能够互相通信、也能够和客户端通信，系统就应该继续提供服务。五台服务器的集群通常可以容忍任意两台故障。论文假设的是崩溃故障，服务器以后可以从稳定存储恢复并重新加入，不假设服务器恶意伪造消息。</p>
+<p>还有一个很重要的区别：安全性不能依赖时间。即使时钟不准、消息慢得离谱，也不能因此产生错误结果；时间安排主要影响可用性。比如消息来回比服务器崩溃还慢，Candidate 可能一直选不出 Leader，系统暂时不可用，但这不等于安全性被破坏。</p>
+<p>Paxos 已经能解决共识问题，Raft 也不是要提供一套更弱的保证。论文作者认为 Paxos 的单决策协议不够直观，多决策的组合规则又很微妙，不同 Multi-Paxos 实现的细节也不统一，工程实现容易偏离教材里的协议。Raft 的设计因此更强调可理解性：把问题拆开，限制 Log 不一致的方式，让每一种状态和每一种修复手段都有比较清楚的解释。它最核心的几个选择是强 Leader、随机选举超时，以及成员变更时使用重叠 Majority。</p>
+<h2 id="er-jiao-se-term-he-fu-wu-qi-shang-de-zhuang-tai" id="二、角色、Term-和服务器上的状态">二、角色、Term 和服务器上的状态</h2>
+<p>Raft 的服务器通常处于三种角色，各自承担不同职责：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>Follower</strong>：被动角色，不主动给别人发请求，只响应 Leader 和 Candidate 的 RPC。</p>
+</li>
+<li class="lvl-2">
+<p><strong>Candidate</strong>：选举期间出现的临时角色，发起 <code>RequestVote</code>，争取成为 Leader。</p>
+</li>
+<li class="lvl-2">
+<p><strong>Leader</strong>：处理客户端请求，负责复制 Log 和发送心跳。</p>
+</li>
+</ul>
+<p>正常运行时要有一个 Leader，其余服务器都是 Follower。</p>
+<p>Raft 把时间分成一段一段的 Term。Term 是连续递增的整数，每个 Term 以一次选举开始。如果有 Candidate 胜出，它就在这个 Term 剩下的时间里担任 Leader；如果没人胜出，这个 Term 就结束，进入下一个 Term 重新选举。不同服务器观察到 Term 切换的时间可能不一样，甚至可能错过整个 Term。Term 在这里更像逻辑时钟，不是墙上时间。</p>
+<p>每台服务器保存 <code>currentTerm</code>，表示自己见过的最大的 Term。通信时双方会交换 Term。如果收到请求或响应里的 Term 比自己的大，就把它更新为自己的 <code>currentTerm</code>，然后退回 Follower。如果请求携带的是旧 Term，就拒绝。Candidate 或 Leader 发现自己过时，也马上退回 Follower。这样旧 Leader 的消息不会压过新 Leader。</p>
+<p>所有服务器都要持久化三样东西：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><code>currentTerm</code>：服务器见过的最新 Term。</p>
+</li>
+<li class="lvl-2">
+<p><code>votedFor</code>：当前 Term 把票投给了谁，没投过就是 <code>null</code>。</p>
+</li>
+<li class="lvl-2">
+<p><code>log[]</code>：保存 Log Entry 的数组。</p>
+</li>
+</ul>
+<p>持久化意味着在回复相关 RPC 之前要先写稳定存储，否则重启后可能忘记自己已经投过票，或者丢掉已经接受的 Log。</p>
+<p>所有服务器还维护两个易失状态，论文不要求把它们持久化：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><code>commitIndex</code>：已知已 Commit 的最高 Log 索引，初始为 0。</p>
+</li>
+<li class="lvl-2">
+<p><code>lastApplied</code>：已经 Apply 到 State Machine 的最高 Log 索引，初始为 0。</p>
+</li>
+</ul>
+<p>两者都单调增加。每台服务器反复检查，只要 <code>commitIndex &gt; lastApplied</code>，就把 <code>lastApplied</code> 加一，然后 Apply 对应的 Log Entry。</p>
+<p>Leader 额外维护两份易失状态，重新当选时初始化：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><code>nextIndex[Follower]</code>：下一步要发给这个 Follower 的第一条 Log 索引，初始化为 Leader 最后一条 Log 的索引加一；复制失败时可以往回退。</p>
+</li>
+<li class="lvl-2">
+<p><code>matchIndex[Follower]</code>：已知已经成功复制到这个 Follower 的最高 Log 索引，初始化为 0，并且只会增长。</p>
+</li>
+</ul>
+<p>Leader 自己追加 Log 时，本机的 <code>matchIndex</code> 也要相应更新。</p>
+<p>基本协议只有两种 RPC，后面 Log 压缩还会增加 <code>InstallSnapshot</code>。</p>
+<p><code>RequestVote</code> 由 Candidate 发起，用来收集选票。请求带有 Candidate 的 <code>term</code>、<code>candidateId</code>、<code>lastLogIndex</code> 和 <code>lastLogTerm</code>，返回值是接收方的 <code>term</code> 和是否投票的 <code>voteGranted</code>。</p>
+<p><code>AppendEntries</code> 由 Leader 发起，既复制 Log，也当心跳。请求字段包括：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><code>term</code>：Leader 的当前 Term。</p>
+</li>
+<li class="lvl-2">
+<p><code>leaderId</code>：Leader 标识，供 Follower 重定向客户端。</p>
+</li>
+<li class="lvl-2">
+<p><code>prevLogIndex</code>、<code>prevLogTerm</code>：前一条 Log 的索引和 Term。</p>
+</li>
+<li class="lvl-2">
+<p><code>entries[]</code>：要复制的 Log Entry，心跳时为空。</p>
+</li>
+<li class="lvl-2">
+<p><code>leaderCommit</code>：Leader 的 <code>commitIndex</code>。</p>
+</li>
+</ul>
+<p>返回字段是接收方的 <code>term</code> 和 <code>success</code>。RPC 没有及时收到响应就重试，不同服务器之间的 RPC 可以并行发送。</p>
+<h2 id="san-leader-shi-zen-yao-xuan-chu-lai-de" id="三、Leader-是怎么选出来的">三、Leader 是怎么选出来的</h2>
+<p>服务器启动时都是 Follower。Leader 会周期性发送不带 Log Entry 的 <code>AppendEntries</code>，也就是心跳，维持自己的权威。Follower 如果在一个 election timeout 内没有收到当前 Leader 的有效通信，或者没有给 Candidate 投票，就认为 Leader 已经不可用，开始选举。</p>
+<p>Follower 超时后，按下面的步骤开始选举：</p>
+<ol>
+<li class="lvl-3">
+<p>把 <code>currentTerm</code> 加一，变成 Candidate。</p>
+</li>
+<li class="lvl-3">
+<p>给自己投一票，并重置选举计时器。</p>
+</li>
+<li class="lvl-3">
+<p>并行向其他服务器发送 <code>RequestVote</code>，携带自己的 Log 末尾信息。</p>
+</li>
+</ol>
+<p>Candidate 会一直等待，直到出现下面三种结果之一：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p>赢得选举，成为 Leader。</p>
+</li>
+<li class="lvl-2">
+<p>收到另一个 Leader 发来的 <code>AppendEntries</code>，承认对方并退回 Follower。</p>
+</li>
+<li class="lvl-2">
+<p>选举超时仍没有结果，进入下一轮选举。</p>
+</li>
+</ul>
+<p>赢得选举需要拿到完整集群的 Majority 服务器在同一个 Term 投出的票。每个服务器每个 Term 最多投一个 Candidate，采用先到先服务的方式。两个 Candidate 不可能同时拿到 Majority 票，因为两个 Majority 一定相交，相交的那台服务器不可能在同一 Term 把票投给两个人。这就是同 Term 至多一个 Leader 的来源。注意它只保证同一 Term 至多一个 Leader，不保证任何真实时刻全局只有一个自认为 Leader 的节点；网络分区时，旧 Leader 可能暂时还不知道新 Leader 已经产生。</p>
+<p>Candidate 等待期间如果收到 <code>AppendEntries</code>，会看里面的 Term。只要对方的 Term 大于或等于自己的 <code>currentTerm</code>，就承认对方是合法 Leader，退回 Follower；如果 Term 更小，就拒绝并继续选举。Term 相同也承认，是因为同一 Term 本来就应该至多有一个 Leader，对方已经胜出了，自己再选没有意义。</p>
+<p>如果很多 Follower 同时超时，大家同时变成 Candidate，选票就可能被分散，谁也拿不到 Majority。Raft 的解决办法是随机选举超时，每个服务器从一个固定区间里随机取，例如论文提到 150–300 ms。大多数情况下只有一个服务器先超时，它有机会在别人超时前收集 Majority 票并发出心跳。即使还是分裂了，每个 Candidate 下一轮也重新随机取超时，减少连续分裂的可能。随机化主要是为了让选举更快、更稳定，不参与安全性的证明。</p>
+<p>Candidate 胜出后会成为 Leader，第一件事是向每个服务器发送空的 <code>AppendEntries</code> 心跳，建立权威并阻止新的选举。但它不能因此认为旧 Term 的 Log 都已经 Commit，Commit 还要遵守后面的规则。</p>
+<h2 id="si-log-fu-zhi-he-log-xiu-fu" id="四、Log-复制和-Log-修复">四、Log 复制和 Log 修复</h2>
+<p>Leader 收到客户端命令后，把它作为一条新 Log Entry 追加到本地。每条 Log Entry 有索引、Term 和命令：索引说明它在 Log 中的位置，从 1 开始；Term 是创建它的 Leader 当时的 Term；命令是交给 State Machine 执行的操作。Log 不能有空洞，索引要连续。这里尤其要记住，旧 Log Entry 被新 Leader 转发时，Term 不会改成新 Leader 的 Term，它始终保留创建时的 Term。</p>
+<p>Leader 随后并行发送 <code>AppendEntries</code>，把新 Log Entry 带给其他服务器。RPC 里除了新 Log Entry，还带 <code>prevLogIndex</code> 和 <code>prevLogTerm</code>，也就是新 Log Entry 前面那条 Log 的索引和 Term。Follower 先检查自己的 <code>prevLogIndex</code> 处是否存在 Log Entry，以及那里的 Term 是否对得上。对不上就拒绝；对得上才处理新 Log Entry。</p>
+<p>如果新 Log Entry 和 Follower 已有 Log Entry 在同一个索引但 Term 不同，说明两者从那个位置开始冲突，Follower 会删除已有 Log Entry 以及它后面的全部后缀，再追加 Leader 的 Log Entry。如果某些 Log Entry 已经存在，就不重复追加。这个规则使 RPC 具有幂等性：即使服务器完成 RPC 后、回复前崩溃，恢复后再次收到同一个 RPC，也不会把 Log 写坏。</p>
+<p><code>AppendEntries</code> 的一致性检查不只是检查新 Log Entry。它要求前一条 Log 的索引和 Term 都匹配，所以一次成功实际上说明 Leader 和 Follower 从这个检查点往前的前缀完全一致。由此可以得到 Log Matching，它包含两条性质：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p>如果两份 Log 在同一个索引有同一个 Term 的 Log Entry，那么它们保存相同命令。原因是同一个 Term 的 Log Entry 只能由那个 Term 的唯一 Leader 创建，同一 Leader 在同一 Term、同一索引只会创建一个 Log Entry。</p>
+</li>
+<li class="lvl-2">
+<p>如果两份 Log 在同一个索引有同一个 Term 的 Log Entry，那么它们从起点到这个索引的所有 Log Entry 都完全相同。这一条由 <code>AppendEntries</code> 的前缀检查归纳保证。</p>
+</li>
+</ul>
+<p>成功只证明截至检查点或新 Log Entry 的前缀一致，不代表 Follower 没有多余的尾部未 Commit 的 Log Entry。</p>
+<p>正常情况下大家 Log 一致，一致性检查不会失败。但 Leader 崩溃时，旧 Leader 可能只把部分新 Log Entry 复制到少数服务器，这些 Log Entry 还没有 Commit。新 Leader 的 Log 因此可能和某些 Follower 不同：有的 Follower 缺 Log Entry，有的有额外未 Commit 的 Log Entry，也可能两者都有，而且分歧可以跨越多个 Term。</p>
+<p>Raft 不单独设计一个“修 Log”的协议，而是让正常复制过程自动收敛。新 Leader 先把所有 <code>nextIndex</code> 初始化为自己最后一条 Log 的索引加一，然后从这里发送。如果 Follower 在 <code>prevLogIndex</code> 处对不上，就返回失败，Leader 把 <code>nextIndex</code> 减一再试。最终会找到两份 Log 一致的最大前缀，Follower 删除后面的冲突后缀，Leader 补上缺失 Log Entry，<code>AppendEntries</code> 成功。从这个 Term 往后，这个 Follower 的 Log 就会和 Leader 保持一致。</p>
+<p>论文也提到一个优化：Follower 拒绝时可以返回冲突 Log Entry 的 Term 和该 Term 的第一个索引，让 Leader 一次跳过整个冲突 Term，而不是一条一条回退。不过作者认为故障不频繁、冲突通常不多，不确定这个优化是否必要。它只影响效率，不影响安全。</p>
+<p>Leader 自己的 Log 永远只追加，不覆盖、不删除，这是 Leader Append-Only。它让未来 Leader 可以继承已经 Commit 的 Log。这个性质只约束 Leader 自己；Follower 为了跟上新 Leader，仍然必须删除冲突后缀。</p>
+<p>Commit 是另一件事。Leader 知道某个 Log Entry 安全以后，会把它标为已 Commit，并在后续 <code>AppendEntries</code> 包括心跳里带上 <code>leaderCommit</code>。Follower 得知 Commit 后再按索引顺序 Apply；Leader 则等 Log Entry Apply 到自己的 State Machine 后，才向客户端返回执行结果。正常情况下，新 Log Entry 只要一轮 RPC 复制到 Majority 服务器就可以推进，慢 Follower 不妨碍 Commit；Leader 会持续重试，直到所有 Follower 最终追上，即使客户端早就收到响应了。</p>
+<p>Follower 更新 Commit 索引时，取 <code>leaderCommit</code> 和本次已经匹配到的新 Log Entry 末索引中较小的那个：</p>
+<p>$$\text{commitIndex}=\min(\text{leaderCommit},\text{本次已匹配的新 Log Entry 末索引})$$</p>
+<p>如果心跳没有携带新 Log Entry，就按已经匹配到的 Log 位置计算，不能仅凭 <code>leaderCommit</code> 越过尚未与 Leader 匹配的 Log 前缀。</p>
+<h2 id="wu-wei-shi-yao-zhe-xie-gui-ze-zu-yi-bao-zheng-an-quan" id="五、为什么这些规则足以保证安全">五、为什么这些规则足以保证安全</h2>
+<p>论文把 Raft 的安全性质概括为五项：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>Election Safety</strong>：同 Term 至多一个 Leader。</p>
+</li>
+<li class="lvl-2">
+<p><strong>Leader Append-Only</strong>：Leader 不覆盖或删除自己的 Log。</p>
+</li>
+<li class="lvl-2">
+<p><strong>Log Matching</strong>：同索引、同 Term 的 Log Entry 推出相同命令和相同前缀。</p>
+</li>
+<li class="lvl-2">
+<p><strong>Leader Completeness</strong>：某 Log Entry 在一个 Term 被 Commit 后，所有更高 Term 的 Leader 都必须包含它。</p>
+</li>
+<li class="lvl-2">
+<p><strong>State Machine Safety</strong>：某服务器已经在索引 i Apply 了某 Log Entry 后，其他服务器永远不能在 i Apply 不同 Log Entry。</p>
+</li>
+</ul>
+<p>选举和复制按上面那样运行，其实还不够。假设一个 Log 落后的服务器当选，它可能缺少已经 Commit 的 Log Entry，然后把自己的新命令写到相同索引，覆盖掉历史结果。所以投票时必须检查 Log 是否足够新。比较两份 Log 时，先看最后一条的 Term，Term 大的更新；只有 Term 相同，才比较最后一条的索引，索引大的更新。接收方只有在 <code>votedFor</code> 为空或已经是该 Candidate，并且 Candidate 的 Log 至少和自己一样新的时候，才投票。</p>
+<p>这里的直觉是：已 Commit 的 Log Entry 至少曾经在 Majority 服务器上，而 Candidate 当选也需要 Majority 票，两个 Majority 必有交集，所以至少有一台投票者保存过已 Commit 的 Log Entry。如果 Candidate 的 Log 太旧，就拿不到它的票。不过这只给出了思路，真正证明还需要 Log Matching 和最小反例 Term 的论证，不能只看 Majority 相交就下结论。</p>
+<p>另一个关键是 Commit 规则。Leader 不能一看某个旧 Term 的 Log Entry 已经复制到 Majority，就立刻认为它 Commit 了。论文图 8 给了个很典型的反例。S1 在 Term 2 当 Leader，把索引 2 的 Log Entry 只复制到少数服务器就崩溃；S5 在 Term 3 当选，在同一个索引写了不同的 Term 3 Log Entry；S5 又崩溃后，S1 在 Term 4 恢复当选，继续复制自己的 Term 2 Log Entry。这个时候 Term 2 Log Entry 看起来已经在 Majority 服务器上了，但如果 S1 再崩溃，S5 仍可能当选并覆盖它。所以“Majority 服务器曾经保存过”并不等于“未来 Leader 一定保留”。</p>
+<p>Raft 因此把 Commit 规则写得更保守：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p>只有当前 Term 的 Log Entry，才能靠统计 Majority <code>matchIndex</code> 直接 Commit。</p>
+</li>
+<li class="lvl-2">
+<p>当前 Term 的 Log Entry N Commit 以后，它前面的所有 Log Entry 也一起 Commit，包括旧 Term 的 Log Entry。</p>
+</li>
+<li class="lvl-2">
+<p>即使某些旧 Log Entry 已经出现在所有服务器上，Raft 仍采用这条统一规则，不额外判断它们是否“显然已经安全”。</p>
+</li>
+</ul>
+<p>上例中 S1 必须先在 Term 4 Commit 一个新的 Term 4 Log Entry，才能间接确认包括 Term 2 Log Entry 在内的整个前缀。</p>
+<p>Leader Completeness 的证明可以先限定到一个直接 Commit 的 Log Entry e。假设 e 由 <code>Leader_T</code> 在 Term T 创建，并在 T 直接 Commit。证明采用反证法，按下面的顺序展开：</p>
+<ol>
+<li class="lvl-3">
+<p>反设存在某个更高 Term U 的 Leader 不含 e，并取最小的这样的 U。由 Leader 只追加，如果 <code>Leader_U</code> 现在没有 e，它当选时也没有。</p>
+</li>
+<li class="lvl-3">
+<p>e 直接 Commit，说明 <code>Leader_T</code> 把它复制到了 Majority 服务器；<code>Leader_U</code> 当选又需要 Majority 票。两个 Majority 相交，所以存在一台服务器 V，既接受过 e，又投票给 U。</p>
+</li>
+<li class="lvl-3">
+<p>V 在投票时仍然保存 e。因为 T 和 U 之间任何实际存在 Leader 的 Term 都包含 e，这是 U 的最小性；Leader 不删除自己的 Log Entry，Follower 只在冲突时删除后缀，所以中间的 Leader 不会把 e 冲突掉，持久 Log 也保证崩溃恢复不丢 e。</p>
+</li>
+<li class="lvl-3">
+<p>设 V 的最后 Log Entry 的 Term 为 S、最后索引为 ℓ，U 的最后 Log Entry 的 Term 为 R、最后索引为 m。因为 V 包含 Term 为 T 的 e，所以 $T\le S$，且 $\ell\ge\operatorname{index}(e)$。U 得到 V 的票，说明 U 的 Log 至少和 V 一样新，即 $R>S$，或者 $R=S$ 且 $m\ge\ell$。比较固定在选举投票时：投票发生在 U 成为 Leader 之前，Term U 的 Log Entry 只能由 <code>Leader_U</code> 创建，所以此时 $T\le S<U$，同时 $T\le R<U$。</p>
+</li>
+<li class="lvl-3">
+<p>如果 $R=S$，那么 <code>Leader_R</code> 一定包含 e：R 等于 T 时，它就是创建并直接 Commit e 的 <code>Leader_T</code>；$T<R<U$ 时，由 U 的最小性，<code>Leader_R</code> 也必须包含 e。U 的最后 Log Entry $(m,R)$ 只能由唯一的 <code>Leader_R</code> 创建，所以两份 Log 共享这个 Log Entry。由 Log Matching，它们的前 m 条完全相同；又因为最后 Term 相同，U 至少和 V 一样新意味着 $m\ge\ell\ge\operatorname{index}(e)$，所以 e 也在 U 中，矛盾。</p>
+</li>
+<li class="lvl-3">
+<p>如果 $R>S$，因为 $R>S\ge T$，所以 $T<R<U$，由最小性可知 <code>Leader_R</code> 包含 e。U 的最后 Log Entry $(m,R)$ 来自 <code>Leader_R</code>。在 <code>Leader_R</code> 的 Log 里，Term T 的 e 位于任何 Term R 的 Log Entry 之前，所以 $\operatorname{index}(e)<m$。两份 Log 共享 $(m,R)$，再用 Log Matching，U 的前 m 条和 <code>Leader_R</code> 相同，因此 U 也包含 e，仍然矛盾。</p>
+</li>
+<li class="lvl-3">
+<p>两种情况都矛盾，所以所有更高 Term 的 Leader 都包含直接 Commit 的 e。</p>
+</li>
+<li class="lvl-3">
+<p>对于那些作为当前 Term 的 Log Entry 前缀被间接 Commit 的旧 Log Entry，未来 Leader 先继承那个当前 Term 的 Log Entry，再通过 Log Matching 继承它前面的整个前缀，因此 Leader Completeness 对它们同样成立。</p>
+</li>
+</ol>
+<p>最后看 State Machine Safety。服务器只有在 <code>commitIndex &gt; lastApplied</code> 时才 Apply，而且严格按索引顺序 Apply。Leader 只按当前 Term Majority 规则推进 Commit；Follower 只从 Leader 的 <code>leaderCommit</code> 得知 Commit，并且 Commit 索引不会超过自己与 Leader 已经匹配的 Log 前缀。因此 Apply 时，该 Log Entry 已经 Commit，执行 Apply 的服务器的 Log 与传播 Commit 的 Leader 截至这个索引完全一致。</p>
+<p>固定一个索引 i，考虑最早 Apply 它的 Term。同一个 Term 里，Election Safety 保证只有一个 Leader，Follower 不会从另一个同 Term Leader 得到不同的 Commit 决定；更高 Term 里，Leader Completeness 保证未来 Leader 都在 i 保留同一 Log Entry。两者合起来，就排除了同一索引 Apply 不同命令的可能。这里还要区分安全性和最终性：所有可用服务器最终执行相同的完整已 Commit 序列，还需要 Majority 持续可用、RPC 最终重试成功、慢 Follower 最终追上等可用性条件，不能只靠 State Machine Safety 和按序 Apply 就推出来。</p>
+<h2 id="liu-gu-zhang-shi-xu-he-ke-yong-xing" id="六、故障、时序和可用性">六、故障、时序和可用性</h2>
+<p>Follower 和 Candidate 崩溃比 Leader 崩溃简单。发给它们的 RPC 会失败，Leader 或 Candidate 持续重试，服务器恢复后 RPC 最终能够完成。如果完成 RPC 后、响应前崩溃，重启后会再次收到相同请求，而 RPC 是幂等的，所以重复执行没有危害。比如 Follower 再次收到 Log 里已有的相同 Log Entry，会忽略它，不会重复追加。</p>
+<p>Raft 对时序的要求可以写成：</p>
+<p>$$\text{broadcastTime}\ll\text{electionTimeout}\ll\text{MTBF}$$</p>
+<p>公式里的三个量分别是：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><code>broadcastTime</code>：Leader 并行向所有服务器发送 RPC 并收到响应的平均时间。</p>
+</li>
+<li class="lvl-2">
+<p><code>electionTimeout</code>：Follower 等待 Leader 通信的选举超时。</p>
+</li>
+<li class="lvl-2">
+<p><code>MTBF</code>：单台服务器平均故障间隔。</p>
+</li>
+</ul>
+<p>广播时间要明显小于选举超时，Leader 才能在 Follower 超时前把心跳送到；选举超时要明显小于平均故障间隔，系统才能及时替换故障 Leader，并把停机控制在总体时间的小部分。</p>
+<p>论文给出的经验范围是，RPC 因为要持久化，广播时间大约 0.5–20 ms，选举超时可能落在 10–500 ms。五服务器实验中，作者推荐比较保守的 150–300 ms。超时不是越短越好，太短会让 Leader 来不及广播心跳，导致频繁重新选举，反而降低可用性。</p>
+<p>随机化的效果在实验里很明显。完全没有随机性时，选票分裂会让选举经常超过 10 秒；只增加 5 ms 的随机范围，情况就改善很多。五服务器、约 15 ms 广播时间下，150–155 ms 的随机范围中位停机约 287 ms，1000 次试验最坏约 513 ms。更短的超时虽然实验停机更短，却更容易违反时序要求。这些数字只是论文环境下的参考，不是协议常量。</p>
+<h2 id="qi-cheng-yuan-bian-geng-wei-shi-yao-yao-yong-joint-consensus" id="七、成员变更为什么要用-Joint-Consensus">七、成员变更为什么要用 Joint Consensus</h2>
+<p>实际系统不可能永远固定成员，替换故障机器或调整副本数时都要改变集群配置。最直接的办法是停掉整个集群，改配置，再启动，但这样会有停机时间，也容易引入人工错误。Raft 希望配置变更期间仍能处理正常请求。</p>
+<p>不能简单让每台服务器在不同时刻从旧配置切到新配置。比如集群从 3 台扩到 5 台，如果一部分服务器还按旧配置的 2 台 Majority 选举，另一部分已经按新配置的 3 台 Majority 选举，就可能出现两个同 Term Leader，各自拥有不同配置的 Majority。所以配置变更必须两阶段进行。</p>
+<p>Raft 使用联合共识配置 <code>(C_old, C_new)</code>，它有几条关键规则：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p>Log 会复制到旧、新配置中的所有服务器。</p>
+</li>
+<li class="lvl-2">
+<p>旧、新配置里的服务器都可能成为 Leader。</p>
+</li>
+<li class="lvl-2">
+<p>选举获胜和 Log Commit 都必须同时获得旧配置 Majority 和新配置 Majority。</p>
+</li>
+</ul>
+<p>任意两个 Majority 相交，所以旧配置和新配置不会在对方不知情的情况下单独做决定。配置本身也是 Log 里的特殊 Log Entry，整个变更按下面的顺序进行：</p>
+<ol>
+<li class="lvl-3">
+<p>Leader 收到变更请求后，先把 <code>C_old,new</code> 追加为 Log 并复制。</p>
+</li>
+<li class="lvl-3">
+<p>服务器一旦看到这个 Log Entry，就立即按它做未来决策，不管它有没有 Commit。</p>
+</li>
+<li class="lvl-3">
+<p>Leader 按联合 Majority 规则决定 <code>C_old,new</code> 是否 Commit。如果 Leader 此时崩溃，新 Leader 可能看到也可能没看到这个配置 Log Entry：看到就按联合配置运行，没看到仍可能按旧配置当选；但在联合配置 Commit 前，新配置不能单方面决定事情。</p>
+</li>
+<li class="lvl-3">
+<p>联合配置 Commit 后，Leader 再追加 <code>C_new</code> 配置 Log Entry。</p>
+</li>
+<li class="lvl-3">
+<p>服务器看到 <code>C_new</code> 后就采用新配置。</p>
+</li>
+<li class="lvl-3">
+<p><code>C_new</code> 按新配置 Majority Commit 后，旧配置彻底失效，不在新配置里的服务器可以关闭。</p>
+</li>
+</ol>
+<p>整个过程不会出现旧配置和新配置同时脱离对方独立决策的时刻，这就是联合共识安全性的核心。</p>
+<p>新服务器刚加入时可能没有 Log，直接进入投票配置会拖慢 Commit。Raft 先让它作为无投票权成员加入，Leader 照常复制 Log，但不把它算进 Majority，等它追上后再开始配置变更。</p>
+<p>如果 Leader 不在新配置里，它在 <code>C_new</code> Commit 前仍要管理复制，但统计新配置 Majority 时不能把自己算进去。等 <code>C_new</code> 一 Commit，它就退回 Follower，因为从这一刻起它已经不属于合法的决策配置。</p>
+<p>被移除的服务器也是麻烦。它们不再收到心跳，会超时、提高 Term、发起 <code>RequestVote</code>，可能迫使当前 Leader 退回 Follower，然后反复发生，严重影响可用性。Raft 的规则是，如果服务器认为当前仍有 Leader，那么在最近一次听到 Leader 后的最小选举超时窗口内收到 <code>RequestVote</code>，它不更新 Term，也不投票。正常选举本来就至少等待了最小选举超时，所以这个规则不会挡住正常选举，却能避免已经被移除的旧节点不断骚扰集群。</p>
+<h2 id="ba-log-ya-suo-he-snapshot" id="八、Log-压缩和-Snapshot">八、Log 压缩和 Snapshot</h2>
+<p>Log 会无限增长，占用越来越多空间，重启重放也越来越慢，所以需要压缩。论文采用最简单的方式：每台服务器独立对已 Commit 的 Log 前缀做 Snapshot。Snapshot 里保存 State Machine 当前状态、最后包含的 Log 索引 <code>lastIncludedIndex</code>、最后包含 Log Entry 的 Term <code>lastIncludedTerm</code>，以及截至那个索引的最新集群配置。最后两个信息和配置都不能丢，因为 Snapshot 之后的第一条 Log 还要靠它们做一致性检查，成员变更也要知道当时的配置。</p>
+<p>Snapshot 写完后，可以删除截至 <code>lastIncludedIndex</code> 的全部 Log 和更旧的 Snapshot。<code>lastIncludedIndex</code> 与 <code>lastIncludedTerm</code> 相当于把已经 Apply、已经稳定保存的 Log 前缀标记出来。Snapshot 后面的第一条 Log 仍然用 <code>prevLogIndex</code>、<code>prevLogTerm</code> 检查，所以压缩不会破坏 Log Matching 的链条。</p>
+<p>普通 <code>AppendEntries</code> 只能发送 Leader 还保留的 Log。如果 Follower 落后太多，Leader 可能已经删除了需要发送的 Log Entry，这时就要用 <code>InstallSnapshot</code> 发送 Snapshot。它由 Leader 调用，按顺序分块传输，每块带有 Leader 的 <code>term</code>、<code>leaderId</code>、Snapshot 的 <code>lastIncludedIndex</code>、<code>lastIncludedTerm</code>、数据在 Snapshot 文件中的 <code>offset</code>、原始数据 <code>data[]</code>，以及是否是最后一块的 <code>done</code>。返回的是 Follower 当前的 <code>term</code>。</p>
+<p>Follower 收到 Snapshot 后，按下面的顺序处理：</p>
+<ol>
+<li class="lvl-3">
+<p>如果 RPC 携带旧 Term，直接拒绝。</p>
+</li>
+<li class="lvl-3">
+<p>如果 <code>offset</code> 为 0，创建新的 Snapshot 文件。</p>
+</li>
+<li class="lvl-3">
+<p>把数据写入指定偏移；如果不是最后一块，就回复并等待下一块。每个块也可以作为存活信号重置选举计时器。</p>
+</li>
+<li class="lvl-3">
+<p>最后一块到达后保存文件，丢弃索引更小的已有或残缺 Snapshot。</p>
+</li>
+<li class="lvl-3">
+<p>检查本地 Log：如果存在和 Snapshot 最后 Log Entry 索引、Term 都相同的 Log Entry，就保留它之后的 Log；否则丢弃整个 Log。</p>
+</li>
+<li class="lvl-3">
+<p>用 Snapshot 重置 State Machine，并加载 Snapshot 里的集群配置。</p>
+</li>
+</ol>
+<p>这里可能遇到三种情况：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>Snapshot 比本地 Log 新</strong>：本地 Log 都被 Snapshot 覆盖，其中可能还有未 Commit 的冲突 Log Entry，直接丢弃。</p>
+</li>
+<li class="lvl-2">
+<p><strong>Snapshot 只是本地 Log 的前缀</strong>：可能因为重传或误收，删除被覆盖的部分，保留后面的有效后缀。</p>
+</li>
+<li class="lvl-2">
+<p><strong>边界 Log Entry 相同</strong>：保留 Snapshot 后的全部 Log。</p>
+</li>
+</ul>
+<p>丢弃未 Commit 的冲突 Log Entry 不违反 Leader Append-Only，因为这是 Follower 的行为。</p>
+<p>让每台服务器独立做 Snapshot，看起来违反了强 Leader 原则，但论文认为这是可以接受的。已经达成共识的是 Log 前缀，本地怎样保存这些状态不涉及新的冲突决策，网络上传输的数据仍然只从 Leader 流向 Follower。如果只让 Leader 生成 Snapshot 再发给所有 Follower，会浪费网络带宽，Leader 的实现也更复杂，还要同时处理 Snapshot 发送和新 Log 复制。</p>
+<p>Snapshot 频率和写入方式也有工程取舍。做得太频繁浪费磁盘带宽和能源，太少则可能耗尽空间、拉长重启时间。简单策略是 Log 达到固定大小后做 Snapshot，阈值应明显大于预期 Snapshot 大小。写 Snapshot 可能耗时，可以用写时复制避免阻塞正常更新，函数式数据结构天然适合，作者的实现使用 Linux <code>fork</code> 创建内存 Snapshot。</p>
+<h2 id="jiu-ke-hu-duan-jiao-hu-he-xian-xing-yi-zhi-xing" id="九、客户端交互和线性一致性">九、客户端交互和线性一致性</h2>
+<p>客户端启动时随机选一台服务器。如果不是 Leader，服务器会拒绝请求，并返回最近听到的 Leader 地址；<code>AppendEntries</code> 里也带 Leader 地址，帮助客户端更新信息。Leader 崩溃后，客户端请求会超时，再随机换服务器重试。</p>
+<p>论文的目标是线性一致性：每个操作看起来都在调用和响应之间的某一瞬间恰好执行一次。但 Raft 的 State Machine 安全只保证同一个 Log 索引不会 Apply 不同命令，不自动保证客户端的命令不被执行两次。比如 Leader 已经 Commit 并 Apply 命令，却在回复客户端前崩溃，客户端重试到新 Leader，命令就可能再次进入 Log。</p>
+<p>解决办法是客户端为每个命令分配唯一序列号，State Machine 为每个客户端记录最近处理的序列号和对应响应。如果收到已经处理过的序列号，就直接返回保存的响应，不再执行。也就是说，Raft 提供构建线性一致系统的基础，但业务层的去重和幂等还要 State Machine 配合。</p>
+<p>只读操作可以不写 Log，但不能直接让 Leader 读本地状态就返回，因为过期 Leader 可能返回旧数据。论文要求两个额外措施：</p>
+<ol>
+<li class="lvl-3">
+<p>Leader 要确认自己掌握最新 Commit 信息。新 Leader 虽然有所有已 Commit 的 Log Entry，却未必知道哪些已经 Commit，所以需要在 Term 开始 Commit 一个空白 no-op Log Entry，通过当前 Term 的 Log Entry 的 Commit 间接确认此前的 Log 前缀。</p>
+</li>
+<li class="lvl-3">
+<p>Leader 要在响应前确认自己没有被取代，需要先和 Majority 服务器交换心跳。</p>
+</li>
+</ol>
+<p>也可以使用基于租约的方式，但租约依赖有界时钟偏移，会把时序假设带进安全性，所以论文更强调与 Majority 确认的做法。</p>
+<h2 id="shi-shi-xian-shi-yan-he-xiang-guan-gong-zuo" id="十、实现、实验和相关工作">十、实现、实验和相关工作</h2>
+<p>作者把 Raft 实现在 RAMCloud 使用的复制 State Machine 中，核心 C++ 代码约 2000 行，不含测试、注释和空行。正确性方面，他们用约 400 行 TLA+ 规范精确描述算法，机械证明了 Leader Completeness，State Machine Safety 有完整的非形式化证明。不过 TLA+ 证明仍依赖一些没有机械检查的不变式，例如规范的类型安全，所以不能说整个系统已经被完全机械验证。</p>
+<p>可理解性实验找了 Stanford 和 UC Berkeley 两门高级课程的 43 名学生。每人先看一种算法的讲座和测验，再看另一种。43 人中 33 人的 Raft 测验分数更高，Raft 平均 25.7 分，Paxos 平均 20.8 分，满分 60，平均高 4.9 分。41 名受访者中 33 人认为 Raft 更容易实现，33 人认为更容易解释。样本不大，部分学生已有 Paxos 经验，Paxos 讲座还长 14%，所以这些结果更适合说明该教学实验中的可理解性，不宜推广成对所有场景的结论。</p>
+<p>性能上，论文认为 Raft 和 Paxos 相当。稳定 Leader 复制新 Log 时，只需要一轮到 Majority 服务器的通信，还支持批处理和流水线。强 Leader 会牺牲一些优化空间，比如 Egalitarian Paxos 在命令可交换、无 Leader 的场景下可能延迟更低、负载更均衡，但协议也更复杂。Raft 优先考虑的是可理解性和容易正确实现。</p>
+<p>相关工作中，Viewstamped Replication 和 Raft 最接近，都是强 Leader，但 VR 在选举时可能双向传 Log，Raft 只允许 Leader 到 Follower 的单向复制。ZooKeeper 也基于 Leader，但公开描述的机制和消息流与 Raft 不同。Paxos 里的 Leader 更多是性能优化，Raft 把选举直接放进了共识协议。成员变更方面，Raft 选择联合共识，是因为它能复用已有选举和复制机制，并在配置变化期间继续处理正常请求。</p>
+<h2 id="shi-yi-du-zhe-pian-lun-wen-shi-rong-yi-hun-yao-de-di-fang" id="十一、读这篇论文时容易混淆的地方">十一、读这篇论文时容易混淆的地方</h2>
+<p>读这篇论文时，下面几组概念很容易混淆：</p>
+<ul class="lvl-0">
+<li class="lvl-2">
+<p><strong>同 Term 至多一个 Leader，不等于任何时刻全局只有一个自认为 Leader 的节点。</strong> 旧 Leader 在网络分区里可能暂时不知道新 Leader 的存在，只是它的 Term 更旧，不能覆盖新 Leader 的决定。</p>
+</li>
+<li class="lvl-2">
+<p><strong>Leader 的 Log 不等于已 Commit 的 Log。</strong> Leader 可以带着未 Commit 后缀崩溃，这些未 Commit 的 Log Entry 以后可能被覆盖。Leader 只追加只说明它自己不会删 Log，不说明它写过的每个 Log Entry 都安全。</p>
+</li>
+<li class="lvl-2">
+<p><strong>Log 更长不代表更新。</strong> 先比最后 Log Entry 的 Term，Term 相同才比长度。两个 Majority 相交也只说明有一台投票者保存过已 Commit 的 Log Entry，还要结合投票限制和 Log Matching，才能证明 Candidate 一定包含它。</p>
+</li>
+<li class="lvl-2">
+<p><strong><code>AppendEntries</code> 成功不代表两份 Log 完全一样长。</strong> 它只说明截至检查点或新 Log Entry 的前缀一致，Follower 可能还保留额外尾部。Log Matching 也不是说所有 Log 随时相同，而是允许未 Commit 尾部分歧。</p>
+</li>
+<li class="lvl-2">
+<p><strong>旧 Term 的 Log Entry 复制到 Majority 不能直接 Commit。</strong> 这是图 8 最重要的提醒。Follower 也不能随意截断 Log，只会在 <code>AppendEntries</code> 发现冲突时删除相应后缀。</p>
+</li>
+<li class="lvl-2">
+<p><strong>安全性不依赖随机超时或准确时钟。</strong> 时序主要影响可用性。Raft 也不会自动解决客户端恰好执行一次和线性一致性读，这些需要客户端去重、no-op 和心跳确认等额外机制。</p>
+</li>
+</ul>
+<h2 id="shi-er-yuan-shi-raft-de-bian-jie" id="十二、原始-Raft-的边界">十二、原始 Raft 的边界</h2>
+<p>这里讲的是 2014 年扩展版的原始算法。后来工业实现里的 PreVote、CheckQuorum、Learner 的完整角色设计、优化 Log 回退、Leadership Transfer、单服务器成员变更等，不属于这篇论文的原始机制。读 etcd、Consul 或现代 Raft 资料时，要把这些后续扩展和本文的基本协议分开。</p>
+<p>如果只用一句话把全文串起来，就是：Raft 用 Term 识别过期信息，用随机超时触发选举，用一 Term 一票和 Majority 产生唯一 Leader，再用 Log 末尾的 Term 和索引限制投票，保证 Leader 不会丢掉已 Commit 的 Log。Leader 只追加并单向复制 Log，Follower 通过 <code>prevLogIndex</code> 和 <code>prevLogTerm</code> 检查前缀、删除冲突后缀。Commit 时只直接统计当前 Term 的 Log Entry 的 Majority 副本，当前 Term 的 Log Entry 一 Commit，它的整个前缀也随之 Commit。成员变更靠旧新配置的联合 Majority 避免双 Leader，Snapshot 处理落后节点，客户端语义则由上层机制补齐。</p>
+</article>
+<div class="article-footer">
+    <section id="license">
+      <div class="header"><span>许可协议</span></div>
+      <div class="body"><p>本文采用 <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">署名-非商业性使用-相同方式共享 4.0 国际</a> 许可协议，转载请注明出处。</p>
+</div>
+    </section>
+    
+
+</div>
+
+<div class="related-wrap" id="read-next"><section class="body"><div class="item" id="prev"></div><div class="item" id="next"><div class="note">较早文章</div><a href="/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/">paxos-笔记</a></div></section></div>
+
+
+
+
+
+
+<footer class="page-footer footnote"><hr><div class="sitemap" style="column-count:1;"><div class="sitemap-group"><span class="fs15">博客</span><a href="/">近期发布</a><a href="/blog/categories/">分类</a><a href="/blog/tags/">标签</a><a href="/blog/archives/">归档</a></div></div><div class="text"><p>本站由 <a href="/">HitoriKoishi</a> 使用 <a target="_blank" rel="noopener" href="https://github.com/xaoxuu/hexo-theme-stellar/tree/1.33.1">Stellar 1.33.1</a> 主题创建。本博客所有文章除特别声明外，均采用 <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> 许可协议，转载请注明出处。</p>
+</div></footer>
+<div class="main-mask" onclick="sidebar.dismiss()"></div></div><aside class="l_right">
+<div class="widgets">
+
+
+
+<widget class="widget-wrapper toc" id="data-toc" collapse="false"><div class="widget-header dis-select"><span class="name">本文目录</span><a class="cap-action" onclick="sidebar.toggleTOC()" ><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6h11m-11 6h11m-11 6h11M4 6h1v4m-1 0h2m0 8H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg></a></div><div class="widget-body"><ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#raft-lun-wen-bi-ji"><span class="toc-text">Raft 论文笔记</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#yi-cong-fu-zhi-state-machine-li-jie-raft"><span class="toc-text">一、从复制 State Machine 理解 Raft</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#er-jiao-se-term-he-fu-wu-qi-shang-de-zhuang-tai"><span class="toc-text">二、角色、Term 和服务器上的状态</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#san-leader-shi-zen-yao-xuan-chu-lai-de"><span class="toc-text">三、Leader 是怎么选出来的</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#si-log-fu-zhi-he-log-xiu-fu"><span class="toc-text">四、Log 复制和 Log 修复</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#wu-wei-shi-yao-zhe-xie-gui-ze-zu-yi-bao-zheng-an-quan"><span class="toc-text">五、为什么这些规则足以保证安全</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#liu-gu-zhang-shi-xu-he-ke-yong-xing"><span class="toc-text">六、故障、时序和可用性</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#qi-cheng-yuan-bian-geng-wei-shi-yao-yao-yong-joint-consensus"><span class="toc-text">七、成员变更为什么要用 Joint Consensus</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#ba-log-ya-suo-he-snapshot"><span class="toc-text">八、Log 压缩和 Snapshot</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#jiu-ke-hu-duan-jiao-hu-he-xian-xing-yi-zhi-xing"><span class="toc-text">九、客户端交互和线性一致性</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#shi-shi-xian-shi-yan-he-xiang-guan-gong-zuo"><span class="toc-text">十、实现、实验和相关工作</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#shi-yi-du-zhe-pian-lun-wen-shi-rong-yi-hun-yao-de-di-fang"><span class="toc-text">十一、读这篇论文时容易混淆的地方</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#shi-er-yuan-shi-raft-de-bian-jie"><span class="toc-text">十二、原始 Raft 的边界</span></a></li></ol></li></ol></div><div class="widget-footer"><a class="top" onclick="util.scrollTop()"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><!-- Icon from Solar by 480 Design - https://creativecommons.org/licenses/by/4.0/ --><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path stroke-linejoin="round" d="m9 15.5l3-3l3 3m-6-4l3-3l3 3"/><path d="M7 3.338A9.95 9.95 0 0 1 12 2c5.523 0 10 4.477 10 10s-4.477 10-10 10S2 17.523 2 12c0-1.821.487-3.53 1.338-5"/></g></svg><span>回到顶部</span></a></div></widget>
+</div></aside><div class='float-panel'>
+  <button type='button' style='display:none' class='laptop-only rightbar-toggle mobile' onclick='sidebar.rightbar()'>
+    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6h11m-11 6h11m-11 6h11M4 6h1v4m-1 0h2m0 8H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+  </button>
+  <button type='button' style='display:none' class='mobile-only leftbar-toggle mobile' onclick='sidebar.leftbar()'>
+    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 11c0-3.771 0-5.657 1.172-6.828C4.343 3 6.229 3 10 3h4c3.771 0 5.657 0 6.828 1.172C22 5.343 22 7.229 22 11v2c0 3.771 0 5.657-1.172 6.828C19.657 21 17.771 21 14 21h-4c-3.771 0-5.657 0-6.828-1.172C2 18.657 2 16.771 2 13z"/><path id="sep" stroke-linecap="round" d="M5.5 10h6m-5 4h4m4.5 7V3"/></g></svg>
+  </button>
+</div>
+</div><div class="scripts">
+
+
+<script type="text/javascript">
+  window.canonical = {"originalHost":null,"officialHosts":["localhost"],"encoded":""};
+  const ctx = {
+    date_suffix: {
+      just: `刚刚`,
+      min: `分钟前`,
+      hour: `小时前`,
+      day: `天前`,
+    },
+    root : `/`,
+    tag_plugins: {
+      chat: Object.assign({"api":"https://siteinfo.listentothewind.cn/api/v1"}),
+    }
+  };
+
+  // required plugins (only load if needs)
+  if (`local_search`) {
+    ctx.search = {};
+    ctx.search.service = `local_search`;
+    if (ctx.search.service == 'local_search') {
+      let service_obj = Object.assign({}, `{"field":"all","path":"/search.json","content":true,"skip_search":null,"sort":"-date"}`);
+      ctx.search[ctx.search.service] = service_obj;
+    }
+  }
+  const def = {
+    avatar: `https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/avatar/round/3442075.svg`,
+    cover: `https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/cover/76b86c0226ffd.svg`,
+    loading: `https://api.iconify.design/eos-icons:three-dots-loading.svg?color=%231cd0fd`,
+  };
+  const deps = {
+    jquery: `https://gcore.jsdelivr.net/npm/jquery@3.7/dist/jquery.min.js`,
+    marked: `https://gcore.jsdelivr.net/npm/marked@13.0/lib/marked.umd.min.js`,
+    lazyload: `/%5Bobject%20Object%5D`
+  }
+  
+
+</script>
+
+<script type="text/javascript">
+  
+  function RunItem() {
+    this.list = []; // 存放回调函数
+    this.start = () => {
+      for (var i = 0; i < this.list.length; i++) {
+        this.list[i].run();
+      }
+    };
+    this.push = (fn, name, setRequestAnimationFrame = true) => {
+      let myfn = fn
+      if (setRequestAnimationFrame) {
+        myfn = () => {
+          utils.requestAnimationFrame(fn)
+        }
+      }
+      var f = new Item(myfn, name);
+      this.list.push(f);
+    };
+    this.remove = (name) => {
+      for (let index = 0; index < this.list.length; index++) {
+        const e = this.list[index];
+        if (e.name == name) {
+          this.list.splice(index, 1);
+        }
+      }
+    }
+    // 构造一个可以run的对象
+    function Item(fn, name) {
+      // 函数名称
+      this.name = name || fn.name;
+      // run方法
+      this.run = () => {
+        try {
+          fn()
+        } catch (error) {
+          console.log(error);
+        }
+      };
+    }
+  }
+
+  const utils = {
+    // 懒加载 css https://github.com/filamentgroup/loadCSS
+    css: (href, before, media, attributes) => {
+      var doc = window.document;
+      var ss = doc.createElement("link");
+      var ref;
+      if (before) {
+        ref = before;
+      } else {
+        var refs = (doc.body || doc.getElementsByTagName("head")[0]).childNodes;
+        ref = refs[refs.length - 1];
+      }
+      var sheets = doc.styleSheets;
+      if (attributes) {
+        for (var attributeName in attributes) {
+          if (attributes.hasOwnProperty(attributeName)) {
+            ss.setAttribute(attributeName, attributes[attributeName]);
+          }
+        }
+      }
+      ss.rel = "stylesheet";
+      ss.href = href;
+      ss.media = "only x";
+      function ready(cb) {
+        if (doc.body) {
+          return cb();
+        }
+        setTimeout(function () {
+          ready(cb);
+        });
+      }
+      ready(function () {
+        ref.parentNode.insertBefore(ss, before ? ref : ref.nextSibling);
+      });
+      var onloadcssdefined = function (cb) {
+        var resolvedHref = ss.href;
+        var i = sheets.length;
+        while (i--) {
+          if (sheets[i].href === resolvedHref) {
+            return cb();
+          }
+        }
+        setTimeout(function () {
+          onloadcssdefined(cb);
+        });
+      };
+      function loadCB() {
+        if (ss.addEventListener) {
+          ss.removeEventListener("load", loadCB);
+        }
+        ss.media = media || "all";
+      }
+      if (ss.addEventListener) {
+        ss.addEventListener("load", loadCB);
+      }
+      ss.onloadcssdefined = onloadcssdefined;
+      onloadcssdefined(loadCB);
+      return ss;
+    },
+
+    js: (src, opt) => new Promise((resolve, reject) => {
+      var script = document.createElement('script');
+      if (src.startsWith('/')) {
+        src = ctx.root + src.substring(1);
+      }
+      script.src = src;
+      if (opt) {
+        for (let key of Object.keys(opt)) {
+          script[key] = opt[key]
+        }
+      } else {
+        // 默认异步，如果需要同步，第二个参数传入 {} 即可
+        script.async = true
+      }
+      script.onerror = reject
+      script.onload = script.onreadystatechange = function () {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        script.onload = script.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(script)
+    }),
+
+    jq: (fn) => {
+      if (typeof jQuery === 'undefined') {
+        utils.js(deps.jquery).then(fn)
+      } else {
+        fn()
+      }
+    },
+
+    onLoading: (el) => {
+      if (el) {
+        $(el).append('<div class="loading-wrap"><svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" preserveAspectRatio="xMidYMid meet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path stroke-dasharray="60" stroke-dashoffset="60" stroke-opacity=".3" d="M12 3C16.9706 3 21 7.02944 21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="1.3s" values="60;0"/></path><path stroke-dasharray="15" stroke-dashoffset="15" d="M12 3C16.9706 3 21 7.02944 21 12"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.3s" values="15;0"/><animateTransform attributeName="transform" dur="1.5s" repeatCount="indefinite" type="rotate" values="0 12 12;360 12 12"/></path></g></svg></div>');
+      }
+    },
+    onLoadSuccess: (el) => {
+      if (el) {
+        $(el).find('.loading-wrap').remove();
+      }
+    },
+    onLoadFailure: (el) => {
+      if (el) {
+        $(el).find('.loading-wrap svg').remove();
+        $(el).find('.loading-wrap').append('<svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" preserveAspectRatio="xMidYMid meet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="60" stroke-dashoffset="60" d="M12 3L21 20H3L12 3Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.5s" values="60;0"/></path><path stroke-dasharray="6" stroke-dashoffset="6" d="M12 10V14"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.6s" dur="0.2s" values="6;0"/></path></g><circle cx="12" cy="17" r="1" fill="currentColor" fill-opacity="0"><animate fill="freeze" attributeName="fill-opacity" begin="0.8s" dur="0.4s" values="0;1"/></circle></svg>');
+        $(el).find('.loading-wrap').addClass('error');
+      }
+    },
+    request: (el, url, callback, onFailure) => {
+      const maxRetry = 3;
+      let retryCount = 0;
+
+      return new Promise((resolve, reject) => {
+        const load = () => {
+          utils.onLoading?.(el);
+
+          let timedOut = false;
+          const timeout = setTimeout(() => {
+            timedOut = true;
+            console.warn('[request] 超时:', url);
+
+            if (++retryCount >= maxRetry) {
+              utils.onLoadFailure?.(el);
+              onFailure?.();
+              reject('请求超时');
+            } else {
+              setTimeout(load, 1000);
+            }
+          }, 5000);
+
+          fetch(url).then(resp => {
+            if (timedOut) return;
+            clearTimeout(timeout);
+
+            if (!resp.ok) throw new Error('响应失败');
+            return resp;
+          }).then(data => {
+            if (timedOut) return;
+            utils.onLoadSuccess?.(el);
+            callback(data);
+            resolve(data);
+          }).catch(err => {
+            clearTimeout(timeout);
+            console.warn('[request] 错误:', err);
+
+            if (++retryCount >= maxRetry) {
+              utils.onLoadFailure?.(el);
+              onFailure?.();
+              reject(err);
+            } else {
+              setTimeout(load, 1000);
+            }
+          });
+        };
+
+        load();
+      });
+    },
+    requestWithoutLoading: (url, options = {}, maxRetry = 2, timeout = 5000) => {
+      return new Promise((resolve, reject) => {
+        let retryCount = 0;
+
+        const tryRequest = () => {
+          let timedOut = false;
+          const timer = setTimeout(() => {
+            timedOut = true;
+            if (++retryCount > maxRetry) reject('timeout');
+            else tryRequest();
+          }, timeout);
+
+          fetch(url, options)
+            .then(resp => {
+              clearTimeout(timer);
+              if (!resp.ok) throw new Error('bad response');
+              resolve(resp);
+            })
+            .catch(err => {
+              clearTimeout(timer);
+              if (++retryCount > maxRetry) reject(err);
+              else setTimeout(tryRequest, 500);
+            });
+        };
+
+        tryRequest();
+      });
+    },
+    /********************** requestAnimationFrame ********************************/
+    // 1、requestAnimationFrame 会把每一帧中的所有 DOM 操作集中起来，在一次重绘或回流中就完成，并且重绘或回流的时间间隔紧紧跟随浏览器的刷新频率，一般来说，这个频率为每秒60帧。
+    // 2、在隐藏或不可见的元素中，requestAnimationFrame 将不会进行重绘或回流，这当然就意味着更少的的 cpu，gpu 和内存使用量。
+    requestAnimationFrame: (fn) => {
+      if (!window.requestAnimationFrame) {
+        window.requestAnimationFrame = window.requestAnimationFrame || window.mozRequestAnimationFrame || window.webkitRequestAnimationFrame;
+      }
+      window.requestAnimationFrame(fn)
+    },
+    dark: {},
+  };
+
+  // utils.dark.mode 当前模式 dark or light
+  // utils.dark.toggle() 暗黑模式触发器
+  // utils.dark.push(callBack[,"callBackName"]) 传入触发器回调函数
+  utils.dark.method = {
+    toggle: new RunItem(),
+  };
+  utils.dark = Object.assign(utils.dark, {
+    push: utils.dark.method.toggle.push,
+  });
+</script>
+<script>
+  const sidebar = {
+    leftbar: () => {
+      if (l_body) {
+        l_body.toggleAttribute('leftbar');
+        l_body.removeAttribute('rightbar');
+      }
+    },
+    rightbar: () => {
+      if (l_body) {
+        l_body.toggleAttribute('rightbar');
+        l_body.removeAttribute('leftbar');
+      }
+    },
+    dismiss: () => {
+      if (l_body) {
+        l_body.removeAttribute('leftbar');
+        l_body.removeAttribute('rightbar');
+      }
+    },
+    toggleTOC: () => {
+      document.querySelector('#data-toc').classList.toggle('collapse');
+    }
+  }
+</script>
+<script type="text/javascript">
+  (() => {
+    const tagSwitchers = document.querySelectorAll('.tag-subtree.parent-tag > a > .tag-switcher-wrapper')
+    for (const tagSwitcher of tagSwitchers) {
+      tagSwitcher.addEventListener('click', (e) => {
+        const parent = e.target.closest('.tag-subtree.parent-tag')
+        parent.classList.toggle('expanded')
+        e.preventDefault()
+      })
+    }
+
+    // Get active tag from query string, then activate it.
+    const urlParams = new URLSearchParams(window.location.search)
+    const activeTag = urlParams.get('tag')
+    if (activeTag) {
+      let tag = document.querySelector(`.tag-subtree[data-tag="${activeTag}"]`)
+      if (tag) {
+        tag.querySelector('a').classList.add('active')
+        
+        while (tag) {
+          tag.classList.add('expanded')
+          tag = tag.parentElement.closest('.tag-subtree.parent-tag')
+        }
+      }
+    }
+  })()
+</script>
+
+<script async src="https://gcore.jsdelivr.net/npm/vanilla-lazyload@19.1/dist/lazyload.min.js"></script>
+<script>
+  // https://www.npmjs.com/package/vanilla-lazyload
+  // Set the options globally
+  // to make LazyLoad self-initialize
+  window.lazyLoadOptions = {
+    elements_selector: ".lazy",
+    callback_loaded: (el) => {
+      el.classList.add('loaded');
+      const wrapper = el.closest('.lazy-box');
+      const icon = wrapper?.querySelector('.lazy-icon');
+      if (icon) icon.remove();
+    }
+  };
+  // Listen to the initialization event
+  // and get the instance of LazyLoad
+  window.addEventListener(
+    "LazyLoad::Initialized",
+    function (event) {
+      window.lazyLoadInstance = event.detail.instance;
+    },
+    false
+  );
+  document.addEventListener('DOMContentLoaded', function () {
+    window.lazyLoadInstance?.update();
+  });
+
+  window.wrapLazyloadImages = (container) => {
+    if (typeof container === 'string') {
+      container = document.querySelector(container);
+    }
+    if (!container) return;
+    
+    const images = container.querySelectorAll('img');
+    images.forEach((img) => {
+      if (img.classList.contains('lazy')) return;
+
+      const src = img.getAttribute('src');
+      if (!src) return;
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'lazy-box';
+
+      const newImg = img.cloneNode();
+      newImg.removeAttribute('src');
+      newImg.setAttribute('data-src', src);
+      newImg.classList.add('lazy');
+
+      const icon = document.createElement('div');
+      icon.className = 'lazy-icon';
+      if (def.loading) {
+        icon.style.backgroundImage = `url("${def.loading}")`;
+      }
+
+      wrapper.appendChild(newImg);
+      wrapper.appendChild(icon);
+
+      img.replaceWith(wrapper);
+    });
+
+    // 通知 LazyLoad 更新
+    if (window.lazyLoadInstance?.update) {
+      window.lazyLoadInstance.update();
+    }
+  }
+  
+</script>
+
+<!-- required -->
+<script src="/js/main.js?v=1.33.1" defer></script>
+
+<script type="text/javascript">
+  const applyTheme = (theme) => {
+    if (theme === 'auto') {
+      document.documentElement.removeAttribute('data-theme')
+    } else {
+      document.documentElement.setAttribute('data-theme', theme)
+    }
+
+    // applyThemeToGiscus(theme)
+  }
+
+  // FIXME: 这会导致无法使用 preferred_color_scheme 以外的主题
+  const applyThemeToGiscus = (theme) => {
+    // theme = theme === 'auto' ? 'preferred_color_scheme' : theme
+    const cmt = document.getElementById('giscus')
+    if (cmt) {
+      // This works before giscus load.
+      cmt.setAttribute('data-theme', theme)
+    }
+
+    const iframe = document.querySelector('#comments > section.giscus > iframe')
+    if (iframe) {
+      // This works after giscus loaded.
+      const src = iframe.src
+      const newSrc = src.replace(/theme=[\w]+/, `theme=${theme}`)
+      iframe.src = newSrc
+    }
+  }
+
+  const switchTheme = () => {
+    // light -> dark -> auto -> light -> ...
+    const currentTheme = document.documentElement.getAttribute('data-theme')
+    let newTheme;
+    switch (currentTheme) {
+      case 'light':
+        newTheme = 'dark'
+        break
+      case 'dark':
+        newTheme = 'auto'
+        break
+      default:
+        newTheme = 'light'
+    }
+    applyTheme(newTheme)
+    window.localStorage.setItem('Stellar.theme', newTheme)
+    utils.dark.mode = newTheme === 'auto' ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : newTheme;
+    utils.dark.method.toggle.start();
+
+    const messages = {
+      light: `切换到浅色模式`,
+      dark: `切换到深色模式`,
+      auto: `切换到跟随系统配色`,
+    }
+    hud?.toast?.(messages[newTheme])
+  }
+
+  (() => {
+    // Apply user's preferred theme, if any.
+    const theme = window.localStorage.getItem('Stellar.theme')
+    if (theme !== null) {
+      applyTheme(theme)
+    } else {
+      utils.dark.mode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    utils.dark.method.toggle.start();
+  })()
+</script>
+
+
+<!-- optional -->
+
+
+
+<script defer>
+  window.addEventListener('DOMContentLoaded', (event) => {
+    ctx.services = Object.assign({}, JSON.parse(`{"mdrender":{"js":"/js/services/mdrender.js"},"siteinfo":{"js":"/js/services/siteinfo.js","api":null},"ghinfo":{"js":"/js/services/ghinfo.js"},"rating":{"js":"/js/services/rating.js","api":"https://star-vote.xaox.cc/api/rating"},"vote":{"js":"/js/services/vote.js","api":"https://star-vote.xaox.cc/api/vote"},"sites":{"js":"/js/services/sites.js"},"friends":{"js":"/js/services/friends.js"},"friends_and_posts":{"js":"/js/services/friends_and_posts.js"},"timeline":{"js":"/js/services/timeline.js"},"fcircle":{"js":"/js/services/fcircle.js"},"weibo":{"js":"/js/services/weibo.js"},"memos":{"js":"/js/services/memos.js"},"voice":{"js":"/js/plugins/voice.js"},"video":{"js":"/js/plugins/video.js"},"download-file":{"js":"/js/plugins/download-file.js"},"twikoo":{"js":"/js/services/twikoo_latest_comment.js"},"waline":{"js":"/js/services/waline_latest_comment.js"},"artalk":{"js":"/js/services/artalk_latest_comment.js"},"giscus":{"js":"/js/services/giscus_latest_comment.js"},"contributors":{"edit_this_page":{"_posts/":null,"wiki/stellar/":"https://github.com/xaoxuu/hexo-theme-stellar-docs/blob/main/"},"js":"/js/services/contributors.js"}}`));
+    for (let id of Object.keys(ctx.services)) {
+      const js = ctx.services[id].js;
+      if (id == 'siteinfo') {
+        ctx.cardlinks = document.querySelectorAll('a.link-card[cardlink]');
+        if (ctx.cardlinks?.length > 0) {
+          utils.js(js, { defer: true }).then(function () {
+            setCardLink(ctx.cardlinks);
+          });
+        }
+      } else if (id == 'voice') {
+        ctx.voiceAudios = document.querySelectorAll('.voice>audio');
+        if (ctx.voiceAudios?.length > 0) {
+          utils.js(js, { defer: true }).then(function () {
+            createVoiceDom(ctx.voiceAudios);
+          });
+        }
+      } else if (id == 'video') {
+        ctx.videos = document.querySelectorAll('.video>video');
+        if (ctx.videos?.length > 0) {
+          utils.js(js, { defer: true }).then(function () {
+            videoEvents(ctx.videos);
+          });
+        }
+      } else if (id == 'download-file') {
+        ctx.files = document.querySelectorAll('.file');
+        if (ctx.files?.length > 0) {
+          utils.js(js, { defer: true }).then(function () {
+            downloadFileEvent(ctx.files);
+          });
+        }
+      } else {
+        const els = document.getElementsByClassName(`ds-${id}`);
+        if (els?.length > 0) {
+          utils.jq(() => {
+            if (id == 'timeline' || 'memos' || 'marked') {
+              utils.js(deps.marked).then(function () {
+                utils.js(js, { defer: true });
+              });
+            } else {
+              utils.js(js, { defer: true });
+            }
+          });
+        }
+      }
+    }
+
+    // chat iphone time
+    let phoneTimes = document.querySelectorAll('.chat .status-bar .time');
+
+    if (phoneTimes.length > 0) {
+      NowTime();
+      var date = new Date();
+      var sec = date.getSeconds();
+      var firstAdjustInterval = setInterval(firstAdjustTime, 1000 * (60 - sec));
+    }
+
+    function firstAdjustTime() {
+      NowTime();
+      clearInterval(firstAdjustInterval);
+      setInterval(NowTime, 1000 * 60);
+    }
+
+    function NowTime() {
+      for (let i = 0; i < phoneTimes.length; ++i) {
+        var timeSpan = phoneTimes[i];
+        var date = new Date();
+        var hour = date.getHours();
+        var min = date.getMinutes();
+        timeSpan.innerHTML = check(hour) + ":" + check(min);
+      }
+    };
+
+    function check(val) {
+      if (val < 10) {
+        return ("0" + val);
+      }
+      return (val);
+    }
+
+    // chat quote
+    const chat_quote_obverser = new IntersectionObserver((entries, observer) => {
+      entries.filter((entry) => { return entry.isIntersecting }).sort((a, b) => a.intersectionRect.y !== b.intersectionRect.y ? a.intersectionRect.y - b.intersectionRect.y : a.intersectionRect.x - b.intersectionRect.x).forEach((entry, index) => {
+          observer.unobserve(entry.target);
+          setTimeout(() => {
+            entry.target.classList.add('quote-blink');
+            setTimeout(() => {
+              entry.target.classList.remove('quote-blink');
+            }, 1000);
+          }, Math.max(100, 16) * (index + 1));
+        });
+    });
+
+    var chatQuotes = document.querySelectorAll(".chat .talk .quote");
+    chatQuotes.forEach((quote) => {
+      quote.addEventListener('click', function () {
+        var chatCellDom = document.getElementById("quote-" + quote.getAttribute("quotedCellTag"));
+        if (chatCellDom) {
+          var chatDiv = chatCellDom.parentElement;
+          var mid = chatDiv.clientHeight / 2;
+          var offsetTop = chatCellDom.offsetTop;
+          if (offsetTop > mid - chatCellDom.clientHeight / 2) {
+            chatDiv.scrollTo({
+              top: chatCellDom.offsetTop - mid + chatCellDom.clientHeight / 2,
+              behavior: "smooth"
+            });
+          } else {
+            chatDiv.scrollTo({
+              top: 0,
+              behavior: "smooth"
+            });
+          }
+          chat_quote_obverser.observe(chatCellDom);
+        }
+      });
+    });
+  });
+</script>
+
+<script>
+  window.addEventListener('DOMContentLoaded', (event) => {
+    ctx.search = {
+      path: `/search.json`,
+    }
+    utils.js('/js/search/local-search.js', { defer: true });
+  });
+</script><script>
+  window.FPConfig = {
+    delay: 0,
+    ignoreKeywords: [],
+    maxRPS: 5,
+    hoverDelay: 25
+  };
+</script>
+<script defer src="https://gcore.jsdelivr.net/npm/flying-pages@2/flying-pages.min.js"></script><script>
+  ctx.fancybox = {
+    selector: `.timenode p>img`,
+    css: `https://gcore.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.css`,
+    js: `https://gcore.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.umd.js`
+  };
+  var selector = '[data-fancybox]:not(.error), .with-fancybox .atk-content img:not([atk-emoticon])';
+  if (ctx.fancybox.selector) {
+    selector += `, ${ctx.fancybox.selector}`
+  }
+  var needFancybox = document.querySelectorAll(selector).length !== 0;
+  if (!needFancybox) {
+    const memos = document.getElementsByClassName('ds-memos');
+    if (memos != undefined && memos.length > 0) {
+      needFancybox = true;
+    }
+    const fancybox = document.getElementsByClassName('with-fancybox');
+    if (fancybox != undefined && fancybox.length > 0) {
+      needFancybox = true;
+    }
+  }
+  if (needFancybox) {
+    utils.css(ctx.fancybox.css);
+    utils.js(ctx.fancybox.js, { defer: true }).then(function () {
+      Fancybox.bind(selector, {
+        hideScrollbar: false,
+        Thumbs: {
+          autoStart: false,
+        },
+        caption: (fancybox, slide) => {
+          return slide.triggerEl.alt || slide.triggerEl.dataset.caption || null
+        }
+      });
+    })
+  }
+</script>
+<script>
+  window.addEventListener('DOMContentLoaded', (event) => {
+    const swiper_api = document.getElementById('swiper-api');
+    if (swiper_api != undefined) {
+      utils.css(`https://unpkg.com/swiper@10.3/swiper-bundle.min.css`);
+      utils.js(`https://unpkg.com/swiper@10.3/swiper-bundle.min.js`, { defer: true }).then(function () {
+        const effect = swiper_api.getAttribute('effect') || '';
+        var swiper = new Swiper('.swiper#swiper-api', {
+          slidesPerView: 'auto',
+          spaceBetween: 8,
+          centeredSlides: true,
+          effect: effect,
+          rewind: true,
+          pagination: {
+            el: '.swiper-pagination',
+            clickable: true,
+          },
+          navigation: {
+            nextEl: '.swiper-button-next',
+            prevEl: '.swiper-button-prev',
+          },
+        });
+      })
+    }
+  });
+</script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    window.codeElements = document.querySelectorAll('.code');
+    if (window.codeElements.length > 0) {
+      ctx.copycode = {
+        default_text: `Copy`,
+        success_text: `Copied`,
+        toast: `复制成功`,
+      };
+      utils.js('/js/plugins/copycode.js');
+    }
+  });
+</script>
+
+
+<!-- inject -->
+
+</div></body></html>
