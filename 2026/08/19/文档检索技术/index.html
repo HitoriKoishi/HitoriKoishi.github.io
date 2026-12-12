@@ -28,7 +28,7 @@
 <meta property="og:description" content="对于目前的研究学习任务需求，需要细粒度的文本查询，以下 BM25 评分公式 $$ \text{BM25}(D, Q) &#x3D; \sum_{i&#x3D;1}^{n} \text{IDF}(q_i) \cdot  \frac{f(q_i, D) \cdot (k_1 + 1)} {f(q_i, D) + k_1 \cdot \left(1 - b + b \cdot \frac{|D|}{\text{avgdl}">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-08-19T14:39:19.000Z">
-<meta property="article:modified_time" content="2026-08-22T08:54:46.402Z">
+<meta property="article:modified_time" content="2026-12-12T05:45:29.219Z">
 <meta property="article:author" content="HitoriKoishi">
 <meta property="article:tag" content="NLP">
 <meta property="article:tag" content="Information Retrieval">
@@ -53,7 +53,7 @@
 
   
 
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"HitoriKoishi","sameAs":[]},"dateCreated":"2026-08-19T22:39:19+08:00","dateModified":"2026-08-22T16:54:46+08:00","datePublished":"2026-08-19T22:39:19+08:00","description":"","headline":"文档检索技术","mainEntityOfPage":{"@type":"WebPage","@id":"https://hitorikoishi.github.io/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/"},"publisher":{"@type":"Organization","name":"HitoriKoishi","sameAs":[]},"url":"https://hitorikoishi.github.io/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/","keywords":"NLP, Information Retrieval, Fine-Grained Retrieval","image":[]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"HitoriKoishi","sameAs":[]},"dateCreated":"2026-08-19T22:39:19+08:00","dateModified":"2026-12-12T13:45:29+08:00","datePublished":"2026-08-19T22:39:19+08:00","description":"","headline":"文档检索技术","mainEntityOfPage":{"@type":"WebPage","@id":"https://hitorikoishi.github.io/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/"},"publisher":{"@type":"Organization","name":"HitoriKoishi","sameAs":[]},"url":"https://hitorikoishi.github.io/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/","keywords":"NLP, Information Retrieval, Fine-Grained Retrieval","image":[]}</script>
   
 </head>
 <body><div class="sitebg"><div class="siteblur"></div></div>
@@ -72,7 +72,7 @@
 
 
 
-<widget class="widget-wrapper recent post-list"><div class="widget-header dis-select"><span class="name">最近更新</span></div><div class="widget-body fs14"><a class="item title" href="/2026/12/12/raft-extend-%E7%AC%94%E8%AE%B0/"><span class="title">raft-extend-笔记</span></a><a class="item title" href="/2025/06/24/Go%E8%AF%AD%E8%A8%80%E5%8F%82%E8%80%83%E6%89%8B%E5%86%8C/"><span class="title">Go语言参考手册</span></a><a class="item title" href="/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/"><span class="title">paxos-笔记</span></a><a class="item title" href="/2025/06/21/Google-File-System-%E7%AC%94%E8%AE%B0/"><span class="title">Google File System 笔记</span></a><a class="item title" href="/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/"><span class="title">文档检索技术</span></a><a class="item title" href="/2026/08/03/%E7%9C%8B%E5%8D%97%E5%A4%A7%E7%A7%91%E7%A0%94%E7%AD%91%E5%9F%BA%E6%9C%89%E6%84%9F/"><span class="title">看南大科研筑基有感</span></a><a class="item title" href="/2026/06/24/RAG%E5%85%AB%E8%82%A1/"><span class="title">RAG八股</span></a><a class="item title" href="/2026/06/26/LLM%E6%96%87%E6%A1%A3%E6%A0%A1%E5%8B%98/"><span class="title">文档LLM校勘</span></a><a class="item title" href="/2025/11/24/Python%E6%97%A5%E5%BF%97%E5%BA%93loguru/"><span class="title">Python日志库loguru</span></a><a class="item title" href="/2025/10/20/LLM-CS336/"><span class="title">LLM-CS336</span></a></div></widget>
+<widget class="widget-wrapper recent post-list"><div class="widget-header dis-select"><span class="name">最近更新</span></div><div class="widget-body fs14"><a class="item title" href="/2026/12/12/raft-extend-%E7%AC%94%E8%AE%B0/"><span class="title">raft-extend-笔记</span></a><a class="item title" href="/2026/08/19/%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%E6%8A%80%E6%9C%AF/"><span class="title">文档检索技术</span></a><a class="item title" href="/2025/06/24/Go%E8%AF%AD%E8%A8%80%E5%8F%82%E8%80%83%E6%89%8B%E5%86%8C/"><span class="title">Go语言参考手册</span></a><a class="item title" href="/2026/12/02/paxos-%E7%AC%94%E8%AE%B0/"><span class="title">paxos-笔记</span></a><a class="item title" href="/2025/06/21/Google-File-System-%E7%AC%94%E8%AE%B0/"><span class="title">Google File System 笔记</span></a><a class="item title" href="/2026/08/03/%E7%9C%8B%E5%8D%97%E5%A4%A7%E7%A7%91%E7%A0%94%E7%AD%91%E5%9F%BA%E6%9C%89%E6%84%9F/"><span class="title">看南大科研筑基有感</span></a><a class="item title" href="/2026/06/24/RAG%E5%85%AB%E8%82%A1/"><span class="title">RAG八股</span></a><a class="item title" href="/2026/06/26/LLM%E6%96%87%E6%A1%A3%E6%A0%A1%E5%8B%98/"><span class="title">文档LLM校勘</span></a><a class="item title" href="/2025/11/24/Python%E6%97%A5%E5%BF%97%E5%BA%93loguru/"><span class="title">Python日志库loguru</span></a><a class="item title" href="/2025/10/20/LLM-CS336/"><span class="title">LLM-CS336</span></a></div></widget>
 </div>
 <footer class="footer dis-select"><div class="social-wrap"><a class="social" href="https://github.com/HitoriKoishi" target="_blank" rel="external nofollow noopener noreferrer"><img src="https://gcore.jsdelivr.net/gh/cdn-x/placeholder@1.0.12/social/08a41b181ce68.svg"/></a></div></footer>
 </div></aside><div class="l_main" id="main">
@@ -85,7 +85,7 @@
   <div class="content">
     <div class="top bread-nav footnote"><div class="left"><div class="flex-row" id="breadcrumb"><a class="cap breadcrumb" href="/">主页</a>
 <span class="sep"></span><a class="cap breadcrumb" href="/">文章</a></div>
-<div class="flex-row" id="post-meta"><span class="text created">发布于：<time datetime="2026-08-19T14:39:19.000Z">2026-08-19</time></span><span class="sep updated"></span><span class="text updated">更新于：<time datetime="2026-08-22T08:54:46.402Z">2026-08-22</time></span></div></div></div>
+<div class="flex-row" id="post-meta"><span class="text created">发布于：<time datetime="2026-08-19T14:39:19.000Z">2026-08-19</time></span><span class="sep updated"></span><span class="text updated">更新于：<time datetime="2026-12-12T05:45:29.219Z">2026-12-12</time></span></div></div></div>
     
     <div class="bottom only-title">
       
@@ -939,6 +939,29 @@ $$
     }
   });
 </script>
+
+
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    tex2jax: {
+      inlineMath: [ ['$','$'], ["\\(","\\)"] ],
+      processEscapes: true
+    }
+  });
+  MathJax.Hub.Config({
+    tex2jax: {
+      skipTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+    }
+  });
+  MathJax.Hub.Queue(function() {
+    var all = MathJax.Hub.getAllJax(), i;
+    for(i=0; i < all.length; i += 1) {
+      all[i].SourceElement().parentNode.className += ' has-jax';
+    }
+  });
+</script>
+
+<script id="MathJax-script" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.6/MathJax.js?config=TeX-AMS-MML_HTMLorMML" async></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     window.codeElements = document.querySelectorAll('.code');
